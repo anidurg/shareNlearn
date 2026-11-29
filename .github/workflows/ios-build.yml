@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [feature/ios-app]
-    paths: ['native-ios/**', '.github/workflows/ios-build.yml']
+    paths: ['native-ios/**', 'src/**', 'public/**', 'index.html', 'package*.json', 'vite.config.ts', '.github/workflows/ios-build.yml']
 permissions:
   contents: read
 concurrency:
@@ -21,11 +21,16 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Build bundled React frontend
+        working-directory: .
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
       - name: Install isolated native dependencies
         run: npm install --no-audit --no-fund
-      - name: Generate development-only live web prototype
+      - name: Generate bundled frontend prototype
         run: |
-          IOS_REMOTE_PROTOTYPE=1 node prepare.mjs
+          node prepare.mjs
           npx cap add ios
           npx cap sync ios
           ruby add-share-extension.rb
@@ -33,6 +38,10 @@ jobs:
         run: |
           xcodebuild -version
           xcodebuild -workspace ios/App/App.xcworkspace -scheme App -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
+      - name: Verify bundled frontend
+        run: |
+          test -f build/Build/Products/Debug-iphonesimulator/App.app/public/index.html
+          test -d build/Build/Products/Debug-iphonesimulator/App.app/public/assets
       - name: Verify embedded Share Extension
         run: test -f build/Build/Products/Debug-iphonesimulator/App.app/PlugIns/ShareExtension.appex/Info.plist
       - name: Upload simulator app
