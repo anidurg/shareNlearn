@@ -28,10 +28,13 @@ jobs:
           IOS_REMOTE_PROTOTYPE=1 node prepare.mjs
           npx cap add ios
           npx cap sync ios
+          ruby add-share-extension.rb
       - name: Compile without signing
         run: |
           xcodebuild -version
           xcodebuild -workspace ios/App/App.xcworkspace -scheme App -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
+      - name: Verify embedded Share Extension
+        run: test -f build/Build/Products/Debug-iphonesimulator/App.app/PlugIns/ShareExtension.appex/Info.plist
       - name: Upload simulator app
         uses: actions/upload-artifact@v4
         with:
