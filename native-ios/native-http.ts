@@ -31,14 +31,18 @@ function serialized<T>(operation: () => Promise<T>): Promise<T> {
   return next;
 }
 
+let loginStage = "not started";
+export function nativeLoginDiagnostic() { return loginStage; }
 class GrantRejected extends Error {}
 async function grant(kind: "password" | "refresh_token", data: Record<string, string>): Promise<Session> {
+  loginStage = "identity transport";
   const result = await CapacitorHttp.request({
     url: TEST_ORIGIN + "/.netlify/identity/token?grant_type=" + kind,
     method: "POST",
     headers: { "Content-Type": "application/json", Accept: "application/json" },
     data, responseType: "json", disableRedirects: true,
   });
+  loginStage = [400, 401, 403, 404, 422, 429, 500, 502, 503].includes(result.status) ? "identity HTTP " + result.status : "identity response";
   if ([400, 401, 403].includes(result.status)) throw new GrantRejected("Session rejected.");
   if (result.status !== 200) throw new Error("Identity temporarily unavailable.");
   const { access_token, refresh_token, expires_in } = result.data ?? {};
@@ -59,15 +63,21 @@ async function accept(next: Session): Promise<string> {
 
 export function signInFromIOS(email: string, password: string): Promise<string> {
   return serialized(async () => {
+    loginStage = "input validation";
     if (!email.trim() || !password) throw new Error("Enter your email and password.");
     session = undefined;
+    loginStage = "keychain clear";
     await storage.clear();
     const next = await grant("password", { email: email.trim(), password });
+    loginStage = "server verification";
     const probe = await requestFromIOS("/api/native-auth-probe", next.accessToken);
     if (!probe.ok || (await probe.json()).authenticated !== true) {
       throw new Error("Native session verification failed.");
     }
-    return accept(next);
+    loginStage = "keychain save";
+    const token = await accept(next);
+    loginStage = "complete";
+    return token;
   });
 }
 
