@@ -1,5 +1,5 @@
 // Native transport foundation. Not wired into the browser or native UI yet.
-// Use an explicit preview origin until the complete native auth flow is tested.
+// Use an explicit isolated test origin until the complete native auth flow is tested.
 type NativeHttp = {
   request(options: {
     url: string;
@@ -14,8 +14,8 @@ type NativeHttp = {
 export function nativeApiUrl(origin: string, path: string): string {
   const base = new URL(origin);
   if (base.origin !== origin ||
-      !/^https:\/\/deploy-preview-\d+--share-n-learn\.netlify\.app$/.test(origin)) {
-    throw new Error("Native API requires an approved Share & Learn preview origin.");
+      origin !== "https://share-n-learn-ios-test.netlify.app") {
+    throw new Error("Native API requires an isolated Share & Learn test origin.");
   }
   if (!path.startsWith("/api/") || /[\\#]/.test(path)) {
     throw new Error("Native API requires a relative API path.");
