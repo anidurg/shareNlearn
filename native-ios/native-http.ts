@@ -43,7 +43,15 @@ async function grant(kind: "password" | "refresh_token", data: Record<string, st
     data: { ...data, grant_type: kind }, responseType: "json", disableRedirects: true,
   });
   loginStage = [400, 401, 403, 404, 422, 429, 500, 502, 503].includes(result.status) ? "identity HTTP " + result.status : "identity response";
-  if ([400, 401, 403].includes(result.status)) throw new GrantRejected("Session rejected.");
+  if ([400, 401, 403].includes(result.status)) {
+    // Report only fixed error categories, never response text or credentials.
+    const allowed = ["invalid_grant", "invalid_request", "invalid_credentials",
+      "unsupported_grant_type", "unauthorized_client", "invalid_client", "access_denied"];
+    const code = [result.data?.error, result.data?.error_code]
+      .find(value => typeof value === "string" && allowed.includes(value));
+    loginStage += " " + (code ?? "unknown");
+    throw new GrantRejected("Session rejected.");
+  }
   if (result.status !== 200) throw new Error("Identity temporarily unavailable.");
   const { access_token, refresh_token, expires_in } = result.data ?? {};
   if (typeof access_token !== "string" || !access_token || /\s/.test(access_token) ||
