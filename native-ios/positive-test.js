@@ -45,6 +45,9 @@ if (plugin) {
       await plugin.reportPositiveTest({result:"PASS"});
     }
   } catch {
+    if (stage === "login") {
+      try { stage += " " + (await import("/native-http.js")).nativeLoginDiagnostic(); } catch {}
+    }
     await plugin.reportPositiveTest({result:"FAIL: " + stage});
   }
 }
