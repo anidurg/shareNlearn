@@ -42,9 +42,15 @@ public class SessionPlugin: CAPPlugin, CAPBridgedPlugin {
 
     @objc func load(_ call: CAPPluginCall) {
         do {
-            if let data = try SessionKeychain.load(), let token = String(data: data, encoding: .utf8) {
-                call.resolve(["refreshToken": token])
-            } else { call.resolve() }
+            guard let data = try SessionKeychain.load() else {
+                call.resolve(["hasSession": false])
+                return
+            }
+            guard let token = String(data: data, encoding: .utf8), !token.isEmpty else {
+                call.reject("Invalid stored session")
+                return
+            }
+            call.resolve(["hasSession": true, "refreshToken": token])
         } catch { call.reject("Unable to load session") }
     }
 
