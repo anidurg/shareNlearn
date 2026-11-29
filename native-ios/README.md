@@ -17,3 +17,7 @@ The Ruby xcodeproj generator adds and embeds the Swift ShareExtension target aft
 ## Phase 3D: bundled frontend build checkpoint
 
 The workflow now builds the root React frontend with npm ci and npm run build, copies dist into native-ios/www, removes remote server configuration, and verifies packaged frontend assets. This supersedes the remote prototype. Relative Netlify API and Identity requests are not yet connected to the backend from the local Capacitor origin. No native inbox bridge is exposed. This is a compile/package checkpoint only, not a usable signed app. Authentication, explicit backend origin and authorization, native file transfer, cleanup and runtime tests remain required.
+
+## Phase 3D.1: authentication transport review
+
+The existing API request helper uses same-origin credentials and retries once after session refresh. Server access.ts uses @netlify/identity getUser() before applying account suspension and sharing gates. Preserve these gates. Native transport must not assume Authorization bearer support until verified against the installed Identity implementation and a staging deployment. Verify valid, expired, forged and absent credentials, suspended accounts and private Circle access before enabling writes. Do not forward refresh tokens to content endpoints or globally rewrite fetch. Native login, secure token storage, email/OAuth callbacks and protected media URLs require separate review. No production authentication changes in this checkpoint.
