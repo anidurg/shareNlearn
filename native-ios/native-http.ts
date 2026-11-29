@@ -68,7 +68,7 @@ export function signInFromIOS(email: string, password: string): Promise<string> 
     session = undefined;
     loginStage = "keychain clear";
     await storage.clear();
-    const next = await grant("password", { email: email.trim(), password });
+    const next = await grant("password", { username: email.trim(), password });
     loginStage = "server verification";
     const probe = await requestFromIOS("/api/native-auth-probe", next.accessToken);
     if (!probe.ok || (await probe.json()).authenticated !== true) {
