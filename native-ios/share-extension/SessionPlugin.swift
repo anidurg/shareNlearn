@@ -11,7 +11,9 @@ public class SessionPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "clear", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "reportSmokeTest", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "reactTestEnabled", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "reportReactTest", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "reportReactTest", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "positiveTestInput", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "reportPositiveTest", returnType: CAPPluginReturnPromise)
     ]
 
     @objc func reportSmokeTest(_ call: CAPPluginCall) {
@@ -51,6 +53,46 @@ public class SessionPlugin: CAPPlugin, CAPBridgedPlugin {
         do {
             let url = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
                 .appendingPathComponent("native-react-result.txt")
+            try result.write(to: url, atomically: true, encoding: .utf8)
+            call.resolve()
+        } catch { call.reject("Unable to report test") }
+        #else
+        call.reject("Unavailable")
+        #endif
+    }
+
+    @objc func positiveTestInput(_ call: CAPPluginCall) {
+        #if targetEnvironment(simulator)
+        let args = ProcessInfo.processInfo.arguments
+        guard let phase = ["login", "restore", "signed-out"].first(where: { args.contains("--positive-" + $0) }) else {
+            call.resolve(["phase": "disabled"])
+            return
+        }
+        if phase != "login" { call.resolve(["phase": phase]); return }
+        let url = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("positive-input.json")
+        defer { try? FileManager.default.removeItem(at: url) }
+        do {
+            let data = try Data(contentsOf: url)
+            guard let input = try JSONSerialization.jsonObject(with: data) as? [String: String],
+                  let email = input["email"], let password = input["password"] else {
+                call.reject("Test input unavailable"); return
+            }
+            call.resolve(["phase": phase, "email": email, "password": password])
+        } catch { call.reject("Test input unavailable") }
+        #else
+        call.resolve(["phase": "disabled"])
+        #endif
+    }
+
+    @objc func reportPositiveTest(_ call: CAPPluginCall) {
+        #if targetEnvironment(simulator)
+        guard ["login", "restore", "signed-out"].contains(where: { ProcessInfo.processInfo.arguments.contains("--positive-" + $0) }),
+              let result = call.getString("result"),
+              ["PASS", "FAIL: login", "FAIL: restore", "FAIL: logout", "FAIL: signed-out", "FAIL: input"].contains(result) else {
+            call.reject("Unavailable"); return
+        }
+        do {
+            let url = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("positive-result.txt")
             try result.write(to: url, atomically: true, encoding: .utf8)
             call.resolve()
         } catch { call.reject("Unable to report test") }
