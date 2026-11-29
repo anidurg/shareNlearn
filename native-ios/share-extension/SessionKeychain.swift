@@ -4,7 +4,7 @@ import Security
 // Host application only. Never add this source to the Share Extension target.
 enum SessionKeychain {
     private static let service = "com.sharenlearn.app.native-session"
-    private static let account = "preview-7"
+    private static let account = "ios-auth-test"
 
     private static var query: [String: Any] {
         [kSecClass as String: kSecClassGenericPassword,
