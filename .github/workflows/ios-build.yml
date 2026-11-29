@@ -1,0 +1,40 @@
+name: iOS unsigned build
+on:
+  workflow_dispatch:
+  push:
+    branches: [feature/ios-app]
+    paths: ['native-ios/**', '.github/workflows/ios-build.yml']
+permissions:
+  contents: read
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: native-ios
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install isolated native dependencies
+        run: npm install --no-audit --no-fund
+      - name: Generate native smoke-test project
+        run: |
+          node prepare.mjs
+          npx cap add ios
+          npx cap sync ios
+      - name: Compile without signing
+        run: |
+          xcodebuild -version
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
+      - name: Upload simulator app
+        uses: actions/upload-artifact@v4
+        with:
+          name: sharenlearn-ios-simulator
+          path: native-ios/build/Build/Products/Debug-iphonesimulator/App.app
+          if-no-files-found: error
