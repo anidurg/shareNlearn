@@ -40,7 +40,7 @@ async function grant(kind: "password" | "refresh_token", data: Record<string, st
     url: TEST_ORIGIN + "/.netlify/identity/token",
     method: "POST",
     headers: { "Content-Type": "application/json", Accept: "application/json" },
-    data: { ...data, grant_type: kind }, responseType: "json", disableRedirects: true,
+    data: JSON.stringify({ ...data, grant_type: kind }), responseType: "json", disableRedirects: true,
   });
   loginStage = [400, 401, 403, 404, 422, 429, 500, 502, 503].includes(result.status) ? "identity HTTP " + result.status : "identity response";
   if ([400, 401, 403].includes(result.status)) {
