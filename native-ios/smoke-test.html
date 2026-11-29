@@ -14,11 +14,13 @@ try {
   stage = "save";
   await plugin.save({refreshToken: dummy});
   stage = "load";
-  if ((await plugin.load()).refreshToken !== dummy) throw new Error("Keychain mismatch");
+  const stored = await plugin.load();
+  if (stored?.hasSession !== true || stored.refreshToken !== dummy) throw new Error("Keychain mismatch");
   stage = "delete";
   await plugin.clear();
   stage = "verify deletion";
-  if ((await plugin.load()).refreshToken !== undefined) throw new Error("Keychain not cleared");
+  const deleted = await plugin.load();
+  if (deleted?.hasSession !== false || deleted.refreshToken !== undefined) throw new Error("Keychain not cleared");
   stage = "HTTP request";
   const response = await requestFromIOS("/api/native-auth-probe", "invalid.authentication.token");
   stage = "HTTP status";
