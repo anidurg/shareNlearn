@@ -1,0 +1,25 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Native smoke test</title></head>
+<body><p id="status">Running native smoke test</p>
+<script type="module">
+import { requestFromIOS } from "./native-http.js";
+const bridge = window.Capacitor;
+const plugin = bridge?.Plugins?.NativeSession;
+try {
+  if (!plugin || !bridge.isNativePlatform()) throw new Error("Bridge missing");
+  await plugin.clear();
+  const dummy = "simulator-test-only";
+  await plugin.save({refreshToken: dummy});
+  if ((await plugin.load()).refreshToken !== dummy) throw new Error("Keychain mismatch");
+  await plugin.clear();
+  if ((await plugin.load()).refreshToken !== undefined) throw new Error("Keychain not cleared");
+  const response = await requestFromIOS("/api/native-auth-probe", "invalid.authentication.token");
+  if (response.status !== 200 || (await response.json()).authenticated !== false) throw new Error("Unexpected probe result");
+  await plugin.reportSmokeTest({result:"PASS"});
+  document.getElementById("status").textContent = "PASS";
+} catch {
+  try { await plugin?.clear(); } catch {}
+  await plugin?.reportSmokeTest({result:"FAIL"});
+  document.getElementById("status").textContent = "FAIL";
+}
+</script></body></html>
