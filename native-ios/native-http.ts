@@ -1,4 +1,4 @@
-import { Capacitor, CapacitorHttp } from "@capacitor/core";
+import { Capacitor, CapacitorHttp, registerPlugin } from "@capacitor/core";
 import { nativeApiRequest } from "../src/native-api";
 
 // Fixed development backend; never take the destination from a share or URL.
@@ -11,29 +11,114 @@ export function requestFromIOS(path: string, accessToken: string, init?: Request
   return nativeApiRequest(CapacitorHttp, PREVIEW_ORIGIN, path, accessToken, init);
 }
 
-// Prototype session stays in memory only. No password or token is persisted.
-// The GoTrue password grant is sent to the fixed Identity endpoint.
-export async function signInFromIOS(email: string, password: string): Promise<string> {
-  if (!Capacitor.isNativePlatform() || Capacitor.getPlatform() !== "ios") {
-    throw new Error("Native login requires iOS.");
-  }
-  if (!email.trim() || !password) throw new Error("Enter your email and password.");
+type Session = { accessToken: string; refreshToken: string; expiresAt: number };
+const storage = registerPlugin<{
+  save(options: { refreshToken: string }): Promise<void>;
+  load(): Promise<{ refreshToken?: string }>;
+  clear(): Promise<void>;
+}>("NativeSession");
+let session: Session | undefined;
+let queue: Promise<unknown> = Promise.resolve();
+
+function serialized<T>(operation: () => Promise<T>): Promise<T> {
+  const next = queue.then(() => {
+    if (!Capacitor.isNativePlatform() || Capacitor.getPlatform() !== "ios") {
+      throw new Error("Native session requires iOS.");
+    }
+    return operation();
+  });
+  queue = next.catch(() => undefined);
+  return next;
+}
+
+class GrantRejected extends Error {}
+async function grant(kind: "password" | "refresh_token", data: Record<string, string>): Promise<Session> {
   const result = await CapacitorHttp.request({
-    url: PREVIEW_ORIGIN + "/.netlify/identity/token?grant_type=password",
+    url: PREVIEW_ORIGIN + "/.netlify/identity/token?grant_type=" + kind,
     method: "POST",
     headers: { "Content-Type": "application/json", Accept: "application/json" },
-    data: { email: email.trim(), password },
-    responseType: "json",
-    disableRedirects: true,
+    data, responseType: "json", disableRedirects: true,
   });
-  if (result.status !== 200) throw new Error("Sign-in failed. Check your credentials or try again.");
-  const token = result.data?.access_token;
-  if (typeof token !== "string" || !token || /\s/.test(token)) {
-    throw new Error("Identity did not return a usable session.");
+  if ([400, 401, 403].includes(result.status)) throw new GrantRejected("Session rejected.");
+  if (result.status !== 200) throw new Error("Identity temporarily unavailable.");
+  const { access_token, refresh_token, expires_in } = result.data ?? {};
+  if (typeof access_token !== "string" || !access_token || /\s/.test(access_token) ||
+      typeof refresh_token !== "string" || !refresh_token || /\s/.test(refresh_token) ||
+      typeof expires_in !== "number" || !Number.isFinite(expires_in) || expires_in <= 0) {
+    throw new Error("Invalid Identity session.");
   }
-  const probe = await requestFromIOS("/api/native-auth-probe", token);
-  if (!probe.ok || (await probe.json()).authenticated !== true) {
-    throw new Error("Native session verification failed.");
+  return { accessToken: access_token, refreshToken: refresh_token, expiresAt: Date.now() + expires_in * 1000 };
+}
+
+async function accept(next: Session): Promise<string> {
+  // Persist rotated credentials before any further network request.
+  await storage.save({ refreshToken: next.refreshToken });
+  session = next;
+  return next.accessToken;
+}
+
+export function signInFromIOS(email: string, password: string): Promise<string> {
+  return serialized(async () => {
+    if (!email.trim() || !password) throw new Error("Enter your email and password.");
+    session = undefined;
+    await storage.clear();
+    const next = await grant("password", { email: email.trim(), password });
+    const probe = await requestFromIOS("/api/native-auth-probe", next.accessToken);
+    if (!probe.ok || (await probe.json()).authenticated !== true) {
+      throw new Error("Native session verification failed.");
+    }
+    return accept(next);
+  });
+}
+
+async function freshToken(force = false): Promise<string | null> {
+  if (!force && session && session.expiresAt > Date.now() + 120000) return session.accessToken;
+  const refreshToken = session?.refreshToken ?? (await storage.load()).refreshToken;
+  session = undefined;
+  if (!refreshToken) return null;
+  try {
+    return await accept(await grant("refresh_token", { refresh_token: refreshToken }));
+  } catch (error) {
+    if (error instanceof GrantRejected) {
+      await storage.clear();
+      return null;
+    }
+    throw error;
   }
-  return token;
+}
+
+export function restoreIOSSession(): Promise<boolean> {
+  return serialized(async () => Boolean(await freshToken()));
+}
+
+export function authenticatedIOSRequest(path: string, init?: RequestInit): Promise<Response> {
+  return serialized(async () => {
+    const token = await freshToken();
+    if (!token) throw new Error("Sign in required.");
+    const response = await requestFromIOS(path, token, init);
+    if (response.status !== 401) return response;
+    const renewed = await freshToken(true);
+    return renewed ? requestFromIOS(path, renewed, init) : response;
+  });
+}
+
+export function logoutFromIOS(): Promise<void> {
+  return serialized(async () => {
+    const token = session?.accessToken;
+    session = undefined;
+    await storage.clear();
+    // Local logout is complete even when the remote service is unavailable.
+    if (token) {
+      try {
+        const response = await CapacitorHttp.request({
+          url: PREVIEW_ORIGIN + "/.netlify/identity/logout",
+          method: "POST", headers: { Authorization: "Bearer " + token },
+          responseType: "text", disableRedirects: true,
+        });
+        if (response.status < 200 || response.status >= 300) throw new Error();
+      } catch {
+        throw new Error("Signed out locally; server logout could not be confirmed.");
+      }
+    }
+  });
 }
