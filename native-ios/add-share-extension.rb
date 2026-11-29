@@ -16,6 +16,7 @@ target.build_configurations.each do |c|
   host = app.build_configurations.find { |h| h.name == c.name }
   c.build_settings.merge!({
     'PRODUCT_BUNDLE_IDENTIFIER' => 'com.sharenlearn.app.ShareExtension',
+    'PRODUCT_NAME' => '$(TARGET_NAME)',
     'INFOPLIST_FILE' => 'share-extension/Info.plist',
     'GENERATE_INFOPLIST_FILE' => 'NO',
     'CODE_SIGN_ENTITLEMENTS' => 'share-extension/AppGroup.entitlements',
