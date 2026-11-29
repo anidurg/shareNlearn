@@ -9,7 +9,9 @@ public class SessionPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "save", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "load", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "clear", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "reportSmokeTest", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "reportSmokeTest", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "reactTestEnabled", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "reportReactTest", returnType: CAPPluginReturnPromise)
     ]
 
     @objc func reportSmokeTest(_ call: CAPPluginCall) {
@@ -22,6 +24,33 @@ public class SessionPlugin: CAPPlugin, CAPBridgedPlugin {
         do {
             let url = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
                 .appendingPathComponent("native-smoke-result.txt")
+            try result.write(to: url, atomically: true, encoding: .utf8)
+            call.resolve()
+        } catch { call.reject("Unable to report test") }
+        #else
+        call.reject("Unavailable")
+        #endif
+    }
+
+    @objc func reactTestEnabled(_ call: CAPPluginCall) {
+        #if targetEnvironment(simulator)
+        call.resolve(["enabled": ProcessInfo.processInfo.arguments.contains("--native-react-test")])
+        #else
+        call.resolve(["enabled": false])
+        #endif
+    }
+
+    @objc func reportReactTest(_ call: CAPPluginCall) {
+        #if targetEnvironment(simulator)
+        guard ProcessInfo.processInfo.arguments.contains("--native-react-test"),
+              let result = call.getString("result"),
+              ["PASS", "FAIL: login screen", "FAIL: failed login", "FAIL: password clearing", "FAIL: session absence", "FAIL: unexpected error"].contains(result) else {
+            call.reject("Unavailable")
+            return
+        }
+        do {
+            let url = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+                .appendingPathComponent("native-react-result.txt")
             try result.write(to: url, atomically: true, encoding: .utf8)
             call.resolve()
         } catch { call.reject("Unable to report test") }
