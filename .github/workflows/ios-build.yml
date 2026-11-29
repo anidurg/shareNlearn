@@ -26,13 +26,6 @@ jobs:
         run: |
           npm install --no-audit --no-fund
           npm run build
-      - name: Inspect installed Identity authentication implementation
-        working-directory: .
-        run: |
-          node -p "JSON.stringify(require('./node_modules/@netlify/identity/package.json').exports)"
-          node -p "require('./node_modules/@netlify/identity/package.json').version"
-          grep -nE 'getUser|[Cc]ookie|[Aa]uthorization|[Bb]earer' node_modules/@netlify/identity/dist/main.js | head -n 150 || true
-          grep -n -A 85 -B 8 -E '(function getUser|const getUser|var getUser|function serverGetUser)' node_modules/@netlify/identity/dist/main.js || true
       - name: Install isolated native dependencies
         run: npm install --no-audit --no-fund
       - name: Generate bundled frontend prototype
@@ -49,6 +42,7 @@ jobs:
         run: |
           test -f build/Build/Products/Debug-iphonesimulator/App.app/public/index.html
           test -d build/Build/Products/Debug-iphonesimulator/App.app/public/assets
+          test -s build/Build/Products/Debug-iphonesimulator/App.app/public/native-http.js
       - name: Verify embedded Share Extension
         run: test -f build/Build/Products/Debug-iphonesimulator/App.app/PlugIns/ShareExtension.appex/Info.plist
       - name: Upload simulator app
