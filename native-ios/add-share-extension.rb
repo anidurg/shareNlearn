@@ -8,6 +8,8 @@ abort 'Extension already exists' if project.targets.any? { |t| t.name == 'ShareE
 FileUtils.cp_r(File.join(root, 'share-extension'), app_dir)
 group = project.main_group.new_group('ShareExtension', 'share-extension')
 source = group.new_file('ShareViewController.swift')
+inbox_source = group.new_file('InboxViewController.swift')
+app.add_file_references([inbox_source])
 group.new_file('Info.plist')
 group.new_file('AppGroup.entitlements')
 target = project.new_target(:app_extension, 'ShareExtension', :ios, '14.0')
