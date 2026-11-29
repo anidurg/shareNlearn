@@ -2,19 +2,19 @@ import { Capacitor, CapacitorHttp, registerPlugin } from "@capacitor/core";
 import { nativeApiRequest } from "../src/native-api";
 
 // Fixed development backend; never take the destination from a share or URL.
-const PREVIEW_ORIGIN = "https://deploy-preview-7--share-n-learn.netlify.app";
+const TEST_ORIGIN = "https://share-n-learn-ios-test.netlify.app";
 
 export function requestFromIOS(path: string, accessToken: string, init?: RequestInit) {
   if (!Capacitor.isNativePlatform() || Capacitor.getPlatform() !== "ios") {
     throw new Error("Native HTTP is available only inside the iOS app.");
   }
-  return nativeApiRequest(CapacitorHttp, PREVIEW_ORIGIN, path, accessToken, init);
+  return nativeApiRequest(CapacitorHttp, TEST_ORIGIN, path, accessToken, init);
 }
 
 type Session = { accessToken: string; refreshToken: string; expiresAt: number };
 const storage = registerPlugin<{
   save(options: { refreshToken: string }): Promise<void>;
-  load(): Promise<{ refreshToken?: string }>;
+  load(): Promise<{ hasSession: boolean; refreshToken?: string }>;
   clear(): Promise<void>;
 }>("NativeSession");
 let session: Session | undefined;
@@ -34,7 +34,7 @@ function serialized<T>(operation: () => Promise<T>): Promise<T> {
 class GrantRejected extends Error {}
 async function grant(kind: "password" | "refresh_token", data: Record<string, string>): Promise<Session> {
   const result = await CapacitorHttp.request({
-    url: PREVIEW_ORIGIN + "/.netlify/identity/token?grant_type=" + kind,
+    url: TEST_ORIGIN + "/.netlify/identity/token?grant_type=" + kind,
     method: "POST",
     headers: { "Content-Type": "application/json", Accept: "application/json" },
     data, responseType: "json", disableRedirects: true,
@@ -111,7 +111,7 @@ export function logoutFromIOS(): Promise<void> {
     if (token) {
       try {
         const response = await CapacitorHttp.request({
-          url: PREVIEW_ORIGIN + "/.netlify/identity/logout",
+          url: TEST_ORIGIN + "/.netlify/identity/logout",
           method: "POST", headers: { Authorization: "Bearer " + token },
           responseType: "text", disableRedirects: true,
         });
