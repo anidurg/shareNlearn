@@ -30,7 +30,9 @@ jobs:
         working-directory: .
         run: |
           node -p "JSON.stringify(require('./node_modules/@netlify/identity/package.json').exports)"
-          grep -RInE --include='*.js' --include='*.mjs' --include='*.ts' 'authorization|Authorization|nf_jwt|function getUser' node_modules/@netlify/identity | cut -c1-400 | head -n 100 || true
+          node -p "require('./node_modules/@netlify/identity/package.json').version"
+          grep -nE 'getUser|[Cc]ookie|[Aa]uthorization|[Bb]earer' node_modules/@netlify/identity/dist/main.js | head -n 150 || true
+          grep -n -A 85 -B 8 -E '(function getUser|const getUser|var getUser|function serverGetUser)' node_modules/@netlify/identity/dist/main.js || true
       - name: Install isolated native dependencies
         run: npm install --no-audit --no-fund
       - name: Generate bundled frontend prototype
