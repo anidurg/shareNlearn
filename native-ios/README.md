@@ -13,3 +13,7 @@ The unsigned simulator workflow sets IOS_REMOTE_PROTOTYPE=1 when generating the 
 ## Phase 3B: native extension foundation
 
 The Ruby xcodeproj generator adds and embeds the Swift ShareExtension target after Capacitor sync, using the shared App Group entitlement on both targets. The extension accepts a single MP4 representation up to 50 MiB and stages it in a protected App Group inbox. It does not launch the host app or upload anything. The host inbox reader, safe bridge into the bundled React app, user confirmation, cleanup/expiry and aggregate storage limits, content verification, MOV handling, and signed device testing are still required. The provisional App Group must be registered and provisioned before device testing. The unsigned build only verifies compilation and embedding, not entitlement access or Share Sheet behavior. Do not distribute this prototype.
+
+## Phase 3D: bundled frontend build checkpoint
+
+The workflow now builds the root React frontend with npm ci and npm run build, copies dist into native-ios/www, removes remote server configuration, and verifies packaged frontend assets. This supersedes the remote prototype. Relative Netlify API and Identity requests are not yet connected to the backend from the local Capacitor origin. No native inbox bridge is exposed. This is a compile/package checkpoint only, not a usable signed app. Authentication, explicit backend origin and authorization, native file transfer, cleanup and runtime tests remain required.
