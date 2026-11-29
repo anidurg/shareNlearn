@@ -15,7 +15,7 @@ public class SessionPlugin: CAPPlugin, CAPBridgedPlugin {
     @objc func reportSmokeTest(_ call: CAPPluginCall) {
         #if targetEnvironment(simulator)
         guard ProcessInfo.processInfo.arguments.contains("--native-smoke-test"),
-              let result = call.getString("result"), ["PASS", "FAIL"].contains(result) else {
+              let result = call.getString("result"), ["PASS", "FAIL: bridge", "FAIL: initial clear", "FAIL: save", "FAIL: load", "FAIL: delete", "FAIL: verify deletion", "FAIL: HTTP request", "FAIL: HTTP status", "FAIL: HTTP response", "FAIL: reporting"].contains(result) else {
             call.reject("Unavailable")
             return
         }
