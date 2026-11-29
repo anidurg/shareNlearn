@@ -88,7 +88,7 @@ public class SessionPlugin: CAPPlugin, CAPBridgedPlugin {
         #if targetEnvironment(simulator)
         guard ["login", "restore", "signed-out"].contains(where: { ProcessInfo.processInfo.arguments.contains("--positive-" + $0) }),
               let result = call.getString("result"),
-              ["PASS", "FAIL: login", "FAIL: restore", "FAIL: logout", "FAIL: signed-out", "FAIL: input"].contains(result) else {
+              ["PASS", "FAIL: login", "FAIL: restore", "FAIL: logout", "FAIL: signed-out", "FAIL: input", "FAIL: login not started", "FAIL: login input validation", "FAIL: login keychain clear", "FAIL: login identity transport", "FAIL: login identity response", "FAIL: login identity HTTP 400", "FAIL: login identity HTTP 401", "FAIL: login identity HTTP 403", "FAIL: login identity HTTP 404", "FAIL: login identity HTTP 422", "FAIL: login identity HTTP 429", "FAIL: login identity HTTP 500", "FAIL: login identity HTTP 502", "FAIL: login identity HTTP 503", "FAIL: login server verification", "FAIL: login keychain save", "FAIL: login complete"].contains(result) else {
             call.reject("Unavailable"); return
         }
         do {
