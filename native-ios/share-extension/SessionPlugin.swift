@@ -50,7 +50,16 @@ public class SessionPlugin: CAPPlugin, CAPBridgedPlugin {
 
     @objc func clear(_ call: CAPPluginCall) {
         do { try SessionKeychain.clear(); call.resolve() }
-        catch { call.reject("Unable to clear session") }
+        catch let failure as SessionKeychain.Failure {
+            #if targetEnvironment(simulator)
+            if ProcessInfo.processInfo.arguments.contains("--native-smoke-test") {
+                let url = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+                    .appendingPathComponent("native-keychain-status.txt")
+                try? String(failure.status).write(to: url, atomically: true, encoding: .utf8)
+            }
+            #endif
+            call.reject("Unable to clear session")
+        } catch { call.reject("Unable to clear session") }
     }
 }
 
