@@ -68,6 +68,9 @@ jobs:
           for attempt in $(seq 1 90); do
             if test -f "$RESULT"; then
               cat "$RESULT"
+              if test -f "$DATA/Documents/native-keychain-status.txt"; then
+                echo "Keychain OSStatus: $(cat "$DATA/Documents/native-keychain-status.txt")"
+              fi
               test "$(cat "$RESULT")" = PASS
               exit 0
             fi
