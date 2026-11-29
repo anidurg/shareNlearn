@@ -61,6 +61,17 @@ jobs:
           mkdir -p smoke
           ditto build/Build/Products/Debug-iphonesimulator/App.app smoke/App.app
           cp smoke-test.html smoke/App.app/public/index.html
+          # Simulator-only ad-hoc signing; no Apple certificate or provisioning profile.
+          cat > smoke/keychain.entitlements <<'EOF'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <plist version="1.0"><dict>
+          <key>application-identifier</key><string>SIMULATOR.com.sharenlearn.app</string>
+          <key>keychain-access-groups</key><array><string>SIMULATOR.com.sharenlearn.app</string></array>
+          </dict></plist>
+          EOF
+          codesign --force --sign - smoke/App.app/PlugIns/ShareExtension.appex
+          codesign --force --sign - --entitlements smoke/keychain.entitlements smoke/App.app
+          codesign --verify --verbose smoke/App.app
           xcrun simctl install "$DEVICE" smoke/App.app
           xcrun simctl launch "$DEVICE" com.sharenlearn.app --native-smoke-test
           DATA=$(xcrun simctl get_app_container "$DEVICE" com.sharenlearn.app data)
