@@ -26,6 +26,11 @@ jobs:
         run: |
           npm install --no-audit --no-fund
           npm run build
+      - name: Inspect installed Identity authentication implementation
+        working-directory: .
+        run: |
+          node -p "JSON.stringify(require('./node_modules/@netlify/identity/package.json').exports)"
+          grep -RInE --include='*.js' --include='*.mjs' --include='*.ts' 'authorization|Authorization|nf_jwt|function getUser' node_modules/@netlify/identity | cut -c1-400 | head -n 100 || true
       - name: Install isolated native dependencies
         run: npm install --no-audit --no-fund
       - name: Generate bundled frontend prototype
