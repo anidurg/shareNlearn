@@ -8,8 +8,27 @@ public class SessionPlugin: CAPPlugin, CAPBridgedPlugin {
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "save", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "load", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "clear", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "clear", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "reportSmokeTest", returnType: CAPPluginReturnPromise)
     ]
+
+    @objc func reportSmokeTest(_ call: CAPPluginCall) {
+        #if targetEnvironment(simulator)
+        guard ProcessInfo.processInfo.arguments.contains("--native-smoke-test"),
+              let result = call.getString("result"), ["PASS", "FAIL"].contains(result) else {
+            call.reject("Unavailable")
+            return
+        }
+        do {
+            let url = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+                .appendingPathComponent("native-smoke-result.txt")
+            try result.write(to: url, atomically: true, encoding: .utf8)
+            call.resolve()
+        } catch { call.reject("Unable to report test") }
+        #else
+        call.reject("Unavailable")
+        #endif
+    }
 
     @objc func save(_ call: CAPPluginCall) {
         guard let token = call.getString("refreshToken"), !token.isEmpty,
