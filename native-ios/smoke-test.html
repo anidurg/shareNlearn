@@ -5,21 +5,32 @@
 import { requestFromIOS } from "./native-http.js";
 const bridge = window.Capacitor;
 const plugin = bridge?.Plugins?.NativeSession;
+let stage = "bridge";
 try {
   if (!plugin || !bridge.isNativePlatform()) throw new Error("Bridge missing");
+  stage = "initial clear";
   await plugin.clear();
   const dummy = "simulator-test-only";
+  stage = "save";
   await plugin.save({refreshToken: dummy});
+  stage = "load";
   if ((await plugin.load()).refreshToken !== dummy) throw new Error("Keychain mismatch");
+  stage = "delete";
   await plugin.clear();
+  stage = "verify deletion";
   if ((await plugin.load()).refreshToken !== undefined) throw new Error("Keychain not cleared");
+  stage = "HTTP request";
   const response = await requestFromIOS("/api/native-auth-probe", "invalid.authentication.token");
-  if (response.status !== 200 || (await response.json()).authenticated !== false) throw new Error("Unexpected probe result");
+  stage = "HTTP status";
+  if (response.status !== 200) throw new Error("Unexpected HTTP status");
+  stage = "HTTP response";
+  if ((await response.json()).authenticated !== false) throw new Error("Unexpected probe result");
+  stage = "reporting";
   await plugin.reportSmokeTest({result:"PASS"});
   document.getElementById("status").textContent = "PASS";
 } catch {
   try { await plugin?.clear(); } catch {}
-  await plugin?.reportSmokeTest({result:"FAIL"});
+  await plugin?.reportSmokeTest({result:"FAIL: " + stage});
   document.getElementById("status").textContent = "FAIL";
 }
 </script></body></html>
