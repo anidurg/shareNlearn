@@ -120,7 +120,7 @@ export function authenticatedIOSRequest(path: string, init?: RequestInit): Promi
   });
 }
 
-export function logoutFromIOS(): Promise<void> {
+export function logoutFromIOS(): Promise<boolean> {
   return serialized(async () => {
     const token = session?.accessToken;
     session = undefined;
@@ -135,8 +135,9 @@ export function logoutFromIOS(): Promise<void> {
         });
         if (response.status < 200 || response.status >= 300) throw new Error();
       } catch {
-        throw new Error("Signed out locally; server logout could not be confirmed.");
+        return false;
       }
     }
+    return true;
   });
 }
