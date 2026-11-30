@@ -8,6 +8,7 @@ public class SessionPlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "SessionPlugin"
     public let jsName = "NativeSession"
     public let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "testVideoInbox", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "previewPendingVideo", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "listPendingVideos", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "save", returnType: CAPPluginReturnPromise),
@@ -34,7 +35,7 @@ public class SessionPlugin: CAPPlugin, CAPBridgedPlugin {
         guard requireLocalApp(call) else { return }
         #if targetEnvironment(simulator)
         guard ProcessInfo.processInfo.arguments.contains("--native-smoke-test"),
-              let result = call.getString("result"), ["PASS", "FAIL: bridge", "FAIL: initial clear", "FAIL: save", "FAIL: load", "FAIL: delete", "FAIL: verify deletion", "FAIL: HTTP request", "FAIL: HTTP status", "FAIL: HTTP response", "FAIL: security rejection", "FAIL: reporting"].contains(result) else {
+              let result = call.getString("result"), ["PASS", "FAIL: bridge", "FAIL: initial clear", "FAIL: save", "FAIL: load", "FAIL: delete", "FAIL: verify deletion", "FAIL: HTTP request", "FAIL: HTTP status", "FAIL: HTTP response", "FAIL: security rejection", "FAIL: video inbox", "FAIL: reporting"].contains(result) else {
             call.reject("Unavailable")
             return
         }
@@ -120,6 +121,63 @@ public class SessionPlugin: CAPPlugin, CAPBridgedPlugin {
         #endif
     }
 
+    @objc func testVideoInbox(_ call: CAPPluginCall) {
+        guard requireLocalApp(call) else { return }
+        #if targetEnvironment(simulator)
+        guard ProcessInfo.processInfo.arguments.contains("--native-smoke-test") else {
+            call.reject("Unavailable"); return
+        }
+        let fm = FileManager.default
+        let directory = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        DispatchQueue.global(qos: .userInitiated).async {
+            defer { try? fm.removeItem(at: directory) }
+            do {
+                try fm.createDirectory(at: directory, withIntermediateDirectories: false)
+                let valid = UUID().uuidString
+                let corrupt = UUID().uuidString
+                let fixture = Bundle.main.bundleURL.appendingPathComponent("public/inbox-test.mp4")
+                let good = directory.appendingPathComponent(valid + ".mp4")
+                let bad = directory.appendingPathComponent(corrupt + ".mp4")
+                try fm.copyItem(at: fixture, to: good)
+                try Data("not a video".utf8).write(to: bad)
+                try Data().write(to: directory.appendingPathComponent(UUID().uuidString + ".mp4"))
+                try Data([1]).write(to: directory.appendingPathComponent(UUID().uuidString + ".mov"))
+                try Data([1]).write(to: directory.appendingPathComponent("invalid.mp4"))
+                try Data([1]).write(to: directory.appendingPathComponent(UUID().uuidString + ".partial"))
+                let oversized = directory.appendingPathComponent(UUID().uuidString + ".mp4")
+                try Data([1]).write(to: oversized)
+                let handle = try FileHandle(forWritingTo: oversized)
+                handle.truncateFile(atOffset: 50 * 1024 * 1024 + 1)
+                handle.closeFile()
+                try fm.createSymbolicLink(at: directory.appendingPathComponent(UUID().uuidString + ".mp4"), withDestinationURL: good)
+                let listed = try InboxViewController.pendingVideos(in: directory)
+                guard Set(listed.map { $0.lastPathComponent }) == Set([good.lastPathComponent, bad.lastPathComponent]),
+                      try InboxViewController.video(id: valid, in: directory) == good,
+                      try InboxViewController.video(id: "../" + valid, in: directory) == nil,
+                      try InboxViewController.video(id: UUID().uuidString, in: directory) == nil else {
+                    call.reject("Inbox validation failed"); return
+                }
+                for (url, expected) in [(good, true), (bad, false)] {
+                    let asset = AVURLAsset(url: url)
+                    let semaphore = DispatchSemaphore(value: 0)
+                    asset.loadValuesAsynchronously(forKeys: ["playable", "tracks"]) { semaphore.signal() }
+                    guard semaphore.wait(timeout: .now() + 15) == .success,
+                          InboxViewController.isPlayableVideo(asset) == expected else {
+                        call.reject("Asset validation failed"); return
+                    }
+                }
+                try fm.removeItem(at: good)
+                guard try InboxViewController.video(id: valid, in: directory) == nil else {
+                    call.reject("Missing video validation failed"); return
+                }
+                call.resolve(["passed": true])
+            } catch { call.reject("Inbox test failed") }
+        }
+        #else
+        call.reject("Unavailable")
+        #endif
+    }
+
     @objc func previewPendingVideo(_ call: CAPPluginCall) {
         DispatchQueue.main.async {
             guard self.requireLocalApp(call) else { return }
@@ -137,9 +195,7 @@ public class SessionPlugin: CAPPlugin, CAPBridgedPlugin {
                 asset.loadValuesAsynchronously(forKeys: ["playable", "tracks"]) {
                     DispatchQueue.main.async {
                         guard self.requireLocalApp(call) else { return }
-                        guard asset.statusOfValue(forKey: "playable", error: nil) == .loaded,
-                              asset.statusOfValue(forKey: "tracks", error: nil) == .loaded,
-                              asset.isPlayable, !asset.tracks(withMediaType: .video).isEmpty,
+                        guard InboxViewController.isPlayableVideo(asset),
                               presenter.presentedViewController == nil,
                               presenter.viewIfLoaded?.window != nil else {
                             call.reject("Video cannot be played"); return
