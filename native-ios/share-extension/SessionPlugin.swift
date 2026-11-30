@@ -6,6 +6,7 @@ public class SessionPlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "SessionPlugin"
     public let jsName = "NativeSession"
     public let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "listPendingVideos", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "save", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "load", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "clear", returnType: CAPPluginReturnPromise),
@@ -114,6 +115,18 @@ public class SessionPlugin: CAPPlugin, CAPBridgedPlugin {
         #else
         call.reject("Unavailable")
         #endif
+    }
+
+    @objc func listPendingVideos(_ call: CAPPluginCall) {
+        guard requireLocalApp(call) else { return }
+        do {
+            let videos: [[String: Any]] = try InboxViewController.pendingVideos().map { url in
+                let values = try url.resourceValues(forKeys: [.fileSizeKey])
+                guard let size = values.fileSize else { throw CocoaError(.fileReadUnknown) }
+                return ["id": url.deletingPathExtension().lastPathComponent, "size": size]
+            }
+            call.resolve(["videos": videos])
+        } catch { call.reject("Unable to read incoming videos") }
     }
 
     @objc func save(_ call: CAPPluginCall) {
