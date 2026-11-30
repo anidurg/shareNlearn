@@ -17,7 +17,7 @@ export function nativeApiUrl(origin: string, path: string): string {
       origin !== "https://share-n-learn-ios-test.netlify.app") {
     throw new Error("Native API requires an isolated Share & Learn test origin.");
   }
-  if (path !== "/api/native-auth-probe") {
+  if (path !== "/api/native-auth-probe" && path !== "/api/native-test-circles") {
     throw new Error("Native API requires a relative API path.");
   }
   const url = new URL(path, base);
