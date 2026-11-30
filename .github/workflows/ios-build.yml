@@ -68,6 +68,7 @@ jobs:
           cp smoke-test.html smoke/App.app/public/index.html
           # Build a separate simulator-signed test app using Xcode's signing machinery.
           cp smoke-test.html ios/App/App/public/index.html
+          ../node_modules/.bin/esbuild ../src/native-api.ts --bundle --platform=browser --format=esm --outfile=ios/App/App/public/security-test-api.js
           xcodebuild -workspace ios/App/App.xcworkspace -scheme App -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath smoke-build CODE_SIGNING_ALLOWED=YES CODE_SIGNING_REQUIRED=YES CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= build
           APP=smoke-build/Build/Products/Debug-iphonesimulator/App.app
           codesign --verify --verbose "$APP"
@@ -98,6 +99,7 @@ jobs:
           set -euo pipefail
           DEVICE=$(xcrun simctl list devices booted -j | python3 -c 'import json,sys; print(next(d["udid"] for devices in json.load(sys.stdin)["devices"].values() for d in devices if d["state"] == "Booted"))')
           xcrun simctl terminate "$DEVICE" com.sharenlearn.app
+          rm -f ios/App/App/public/security-test-api.js
           cp www/index.html ios/App/App/public/index.html
           cp react-test.js ios/App/App/public/react-test.js
           python3 -c 'from pathlib import Path; p=Path("ios/App/App/public/index.html"); s=p.read_text(); assert "</body>" in s; p.write_text(s.replace("</body>", "<script type=\"module\" src=\"/react-test.js\"></script></body>"))'
