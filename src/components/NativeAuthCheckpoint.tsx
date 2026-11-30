@@ -29,6 +29,54 @@ async function verify(auth: NativeAuth): Promise<boolean> {
   return true;
 }
 
+type PendingVideo = { id: string; size: number };
+
+function NativeVideoInbox() {
+  const [videos, setVideos] = useState<PendingVideo[]>([]);
+  const [status, setStatus] = useState("Checking incoming videos…");
+  useEffect(() => {
+    let active = true;
+    let generation = 0;
+    async function refresh() {
+      const current = ++generation;
+      try {
+        if (!isNativeIOS()) throw new Error();
+        const bridge = (window as Window & { Capacitor?: {
+          Plugins?: { NativeSession?: { listPendingVideos(): Promise<{ videos: PendingVideo[] }> } }
+        } }).Capacitor;
+        const result = await bridge?.Plugins?.NativeSession?.listPendingVideos();
+        if (!result || !Array.isArray(result.videos)) throw new Error();
+        if (active && current === generation) {
+          setVideos(result.videos);
+          setStatus(result.videos.length ? "" : "No incoming videos.");
+        }
+      } catch {
+        if (active && current === generation) {
+          setVideos([]);
+          setStatus("Incoming videos are unavailable.");
+        }
+      }
+    }
+    void refresh();
+    const visible = () => { if (document.visibilityState === "visible") void refresh(); };
+    document.addEventListener("visibilitychange", visible);
+    window.addEventListener("focus", refresh);
+    return () => {
+      active = false;
+      document.removeEventListener("visibilitychange", visible);
+      window.removeEventListener("focus", refresh);
+    };
+  }, []);
+  return <section aria-label="Incoming videos">
+    <h3>Incoming videos</h3>
+    {status && <p>{status}</p>}
+    {videos.length > 0 && <ul>{videos.map((video, index) =>
+      <li key={video.id}>Video {index + 1} — {(video.size / (1024 * 1024)).toFixed(2)} MB</li>
+    )}</ul>}
+    <p>Videos remain on this device. Upload is not enabled yet.</p>
+  </section>;
+}
+
 export function NativeAuthCheckpoint() {
   const [signedIn, setSignedIn] = useState(false);
   const [ready, setReady] = useState(false);
@@ -78,7 +126,8 @@ export function NativeAuthCheckpoint() {
       <p className="modal-eyebrow">iOS development preview</p>
       <h2 className="modal-title">Share &amp; Learn</h2>
       {!ready ? <p>Checking your session…</p> : signedIn ? <>
-        <p className="form-notice">Signed in to the preview. Sharing and account features are not enabled in this test build.</p>
+        <p className="form-notice">Signed in to the preview.</p>
+        <NativeVideoInbox />
         <button className="btn btn-primary" disabled={busy} onClick={() => void signOut()}>Sign out</button>
       </> : <form className="auth-form" onSubmit={submit}>
         <p>Log in with an existing email and password. Email links and new accounts are not supported in this checkpoint.</p>
