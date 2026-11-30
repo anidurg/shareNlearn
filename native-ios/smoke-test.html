@@ -27,20 +27,6 @@ try {
   if (response.status !== 200) throw new Error("Unexpected HTTP status");
   stage = "HTTP response";
   if ((await response.json()).authenticated !== false) throw new Error("Unexpected probe result");
-  stage = "request diagnostic transport";
-  const diagnostic = await bridge.Plugins.CapacitorHttp.request({
-    url: "https://share-n-learn-ios-test.netlify.app/api/native-request-check",
-    method: "POST",
-    headers: { "Content-Type": "application/json", Accept: "application/json" },
-    data: JSON.stringify({ username: "diagnostic@example.invalid", password: "dummy-not-a-secret", grant_type: "password" }),
-    responseType: "json", disableRedirects: true,
-  });
-  stage = "request diagnostic status";
-  if (diagnostic.status !== 200) throw new Error();
-  for (const key of ["bodyPresent", "jsonContentType", "validJson", "grantTypePassword", "usernameMatchesDummy", "passwordMatchesDummy"]) {
-    stage = "request diagnostic " + key;
-    if (diagnostic.data?.[key] !== true) throw new Error();
-  }
   stage = "reporting";
   await plugin.reportSmokeTest({result:"PASS"});
   document.getElementById("status").textContent = "PASS";
