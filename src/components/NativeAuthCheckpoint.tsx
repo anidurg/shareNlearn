@@ -31,7 +31,42 @@ async function verify(auth: NativeAuth): Promise<boolean> {
 
 type PendingVideo = { id: string; size: number };
 
+// Synthetic choices only: the isolated auth site has no production circle database.
+const previewCircles = [
+  { id: "test-music", name: "Music practice (test circle)" },
+  { id: "test-learning", name: "Learning together (test circle)" },
+];
+
+function NativeVideoDetails({ video, onCancel }: { video: PendingVideo; onCancel: () => void }) {
+  const [circle, setCircle] = useState("");
+  const [title, setTitle] = useState("");
+  const [note, setNote] = useState("");
+  const complete = previewCircles.some(row => row.id === circle) && title.trim().length > 0;
+  return <section aria-label="Video details">
+    <h3>Keep this in a circle</h3>
+    <p>{(video.size / (1024 * 1024)).toFixed(2)} MB · MP4</p>
+    <p className="field-hint">Development preview: sample circles only. No real circle permissions are checked yet.</p>
+    <label className="field"><span>Circle</span>
+      <select value={circle} onChange={e => setCircle(e.target.value)}>
+        <option value="">Select a test circle</option>
+        {previewCircles.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}
+      </select>
+    </label>
+    <label className="field"><span>Title</span>
+      <input value={title} onChange={e => setTitle(e.target.value)} placeholder="What is it?" maxLength={200} />
+    </label>
+    <label className="field"><span>Anything else (optional)</span>
+      <textarea value={note} onChange={e => setNote(e.target.value)} rows={4} maxLength={2000} />
+    </label>
+    <p role="status">{complete ? "Details ready. Upload is not enabled yet." : "Choose a test circle and enter a title."}</p>
+    <button type="button" className="btn btn-primary" disabled>Share video</button>
+    <button type="button" className="btn" onClick={onCancel}>Cancel details</button>
+    <p className="field-hint">Details are temporary. Canceling leaves the video on this device.</p>
+  </section>;
+}
+
 function NativeVideoInbox() {
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [previewing, setPreviewing] = useState(false);
   const [previewError, setPreviewError] = useState("");
   async function preview(id: string) {
@@ -64,11 +99,13 @@ function NativeVideoInbox() {
         if (!result || !Array.isArray(result.videos)) throw new Error();
         if (active && current === generation) {
           setVideos(result.videos);
+          setSelectedId(id => result.videos.some(video => video.id === id) ? id : null);
           setStatus(result.videos.length ? "" : "No incoming videos.");
         }
       } catch {
         if (active && current === generation) {
           setVideos([]);
+          setSelectedId(null);
           setStatus("Incoming videos are unavailable.");
         }
       }
@@ -83,12 +120,14 @@ function NativeVideoInbox() {
       window.removeEventListener("focus", refresh);
     };
   }, []);
+  const selected = videos.find(video => video.id === selectedId);
   return <section aria-label="Incoming videos">
     <h3>Incoming videos</h3>
     {status && <p>{status}</p>}
     {videos.length > 0 && <ul>{videos.map((video, index) =>
-      <li key={video.id}>Video {index + 1} — {(video.size / (1024 * 1024)).toFixed(2)} MB <button type="button" className="btn" disabled={previewing} onClick={() => void preview(video.id)}>Preview</button></li>
+      <li key={video.id}>Video {index + 1} — {(video.size / (1024 * 1024)).toFixed(2)} MB <button type="button" className="btn" disabled={previewing} onClick={() => void preview(video.id)}>Preview</button> <button type="button" className="btn" disabled={previewing} onClick={() => setSelectedId(video.id)}>Add details</button></li>
     )}</ul>}
+    {selected && <NativeVideoDetails key={selected.id} video={selected} onCancel={() => setSelectedId(null)} />}
     {previewError && <p className="form-error">{previewError}</p>}
     <p>Videos remain on this device. Upload is not enabled yet.</p>
   </section>;
