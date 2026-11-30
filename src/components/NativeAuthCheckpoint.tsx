@@ -32,6 +32,22 @@ async function verify(auth: NativeAuth): Promise<boolean> {
 type PendingVideo = { id: string; size: number };
 
 function NativeVideoInbox() {
+  const [previewing, setPreviewing] = useState(false);
+  const [previewError, setPreviewError] = useState("");
+  async function preview(id: string) {
+    if (previewing) return;
+    setPreviewing(true);
+    setPreviewError("");
+    try {
+      if (!isNativeIOS()) throw new Error();
+      const plugin = (window as Window & { Capacitor?: {
+        Plugins?: { NativeSession?: { previewPendingVideo(options: { id: string }): Promise<void> } }
+      } }).Capacitor?.Plugins?.NativeSession;
+      if (!plugin) throw new Error();
+      await plugin.previewPendingVideo({ id });
+    } catch { setPreviewError("Unable to preview this video."); }
+    finally { setPreviewing(false); }
+  }
   const [videos, setVideos] = useState<PendingVideo[]>([]);
   const [status, setStatus] = useState("Checking incoming videos…");
   useEffect(() => {
@@ -71,8 +87,9 @@ function NativeVideoInbox() {
     <h3>Incoming videos</h3>
     {status && <p>{status}</p>}
     {videos.length > 0 && <ul>{videos.map((video, index) =>
-      <li key={video.id}>Video {index + 1} — {(video.size / (1024 * 1024)).toFixed(2)} MB</li>
+      <li key={video.id}>Video {index + 1} — {(video.size / (1024 * 1024)).toFixed(2)} MB <button type="button" className="btn" disabled={previewing} onClick={() => void preview(video.id)}>Preview</button></li>
     )}</ul>}
+    {previewError && <p className="form-error">{previewError}</p>}
     <p>Videos remain on this device. Upload is not enabled yet.</p>
   </section>;
 }
