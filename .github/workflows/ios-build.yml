@@ -56,6 +56,12 @@ jobs:
           name: sharenlearn-ios-development-simulator
           path: native-ios/build/Build/Products/Debug-iphonesimulator/App.app
           if-no-files-found: error
+      - name: Install video fixture generator
+        run: |
+          if ! command -v ffmpeg >/dev/null 2>&1; then
+            brew install ffmpeg
+          fi
+          ffmpeg -version
       - name: Run native simulator smoke test
         timeout-minutes: 12
         run: |
