@@ -7,7 +7,7 @@
   },
   "dependencies": {
     "@netlify/identity": "1.2.0",
-    "@netlify/blobs": "^8.1.0"
+    "@netlify/blobs": "^10.0.0"
   },
   "devDependencies": {
     "vite": "^5.4.0",
