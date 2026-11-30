@@ -31,27 +31,60 @@ async function verify(auth: NativeAuth): Promise<boolean> {
 
 type PendingVideo = { id: string; size: number };
 
-// Synthetic choices only: the isolated auth site has no production circle database.
-const previewCircles = [
-  { id: "test-music", name: "Music practice (test circle)" },
-  { id: "test-learning", name: "Learning together (test circle)" },
-];
+type TestCircle = { id: string; name: string };
 
 function NativeVideoDetails({ video, onCancel }: { video: PendingVideo; onCancel: () => void }) {
+  const [previewCircles, setPreviewCircles] = useState<TestCircle[]>([]);
+  const [circleStatus, setCircleStatus] = useState("Loading test circles…");
   const [circle, setCircle] = useState("");
+  useEffect(() => {
+    let active = true;
+    let generation = 0;
+    async function refresh() {
+      const current = ++generation;
+      setPreviewCircles([]);
+      setCircleStatus("Loading test circles…");
+      try {
+        const response = await (await adapter()).authenticatedIOSRequest("/api/native-test-circles");
+        if (!response.ok) throw new Error();
+        const data = await response.json();
+        if (!Array.isArray(data.circles) || !data.circles.every((row: TestCircle) =>
+          row && typeof row.id === "string" && typeof row.name === "string")) throw new Error();
+        if (!active || current !== generation) return;
+        const rows: TestCircle[] = data.circles;
+        setPreviewCircles(rows);
+        setCircle(id => rows.some(row => row.id === id) ? id : "");
+        setCircleStatus(rows.length ? "" : "No eligible test circles.");
+      } catch {
+        if (!active || current !== generation) return;
+        setCircle("");
+        setCircleStatus("Unable to load test circles.");
+      }
+    }
+    void refresh();
+    const visible = () => { if (document.visibilityState === "visible") void refresh(); };
+    document.addEventListener("visibilitychange", visible);
+    window.addEventListener("focus", refresh);
+    return () => {
+      active = false;
+      document.removeEventListener("visibilitychange", visible);
+      window.removeEventListener("focus", refresh);
+    };
+  }, []);
   const [title, setTitle] = useState("");
   const [note, setNote] = useState("");
   const complete = previewCircles.some(row => row.id === circle) && title.trim().length > 0;
   return <section aria-label="Video details">
     <h3>Keep this in a circle</h3>
     <p>{(video.size / (1024 * 1024)).toFixed(2)} MB · MP4</p>
-    <p className="field-hint">Development preview: sample circles only. No real circle permissions are checked yet.</p>
+    <p className="field-hint">Development preview: server-filtered synthetic memberships only.</p>
     <label className="field"><span>Circle</span>
-      <select value={circle} onChange={e => setCircle(e.target.value)}>
+      <select disabled={!previewCircles.length} value={previewCircles.some(row => row.id === circle) ? circle : ""} onChange={e => setCircle(e.target.value)}>
         <option value="">Select a test circle</option>
         {previewCircles.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}
       </select>
     </label>
+    {circleStatus && <p role="status">{circleStatus}</p>}
     <label className="field"><span>Title</span>
       <input value={title} onChange={e => setTitle(e.target.value)} placeholder="What is it?" maxLength={200} />
     </label>
