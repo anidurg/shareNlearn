@@ -42,6 +42,7 @@ export default async (req: Request, context: Context) => {
   const existing=await store.getMetadata(finalKey);
   if(existing){
     if(existing.metadata?.signature!==hash(JSON.stringify(metadata))) return reply({},409);
+    await Promise.all(Array.from({length:13},(_,i)=>store.delete(prefix+"part-"+i)));
     return reply({stored:true,sha256:d.sha256});
   }
   const parts: Uint8Array[]=[];
