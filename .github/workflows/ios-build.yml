@@ -56,6 +56,11 @@ jobs:
           name: sharenlearn-ios-development-simulator
           path: native-ios/build/Build/Products/Debug-iphonesimulator/App.app
           if-no-files-found: error
+      - name: Verify anonymous circle API rejection
+        run: |
+          set -euo pipefail
+          STATUS=$(curl --silent --show-error --max-time 30 --output /dev/null --write-out '%{http_code}' https://share-n-learn-ios-test.netlify.app/api/native-test-circles)
+          test "$STATUS" = 401
       - name: Install video fixture generator
         run: |
           if ! command -v ffmpeg >/dev/null 2>&1; then
