@@ -9,6 +9,7 @@ public class SessionPlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "SessionPlugin"
     public let jsName = "NativeSession"
     public let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "seedUploadTestVideo", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "uploadPreviewVideo", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "testVideoInbox", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "previewPendingVideo", returnType: CAPPluginReturnPromise),
@@ -110,7 +111,7 @@ public class SessionPlugin: CAPPlugin, CAPBridgedPlugin {
         #if targetEnvironment(simulator)
         guard ["login", "restore", "signed-out", "rejected-refresh"].contains(where: { ProcessInfo.processInfo.arguments.contains("--positive-" + $0) }),
               let result = call.getString("result"),
-              ["PASS", "FAIL: login", "FAIL: restore", "FAIL: circles", "FAIL: logout", "FAIL: expired", "FAIL: rejected-refresh", "FAIL: signed-out", "FAIL: input", "FAIL: login not started", "FAIL: login input validation", "FAIL: login keychain clear", "FAIL: login identity transport", "FAIL: login identity response", "FAIL: login identity HTTP 400", "FAIL: login identity HTTP 400 invalid_grant", "FAIL: login identity HTTP 400 invalid_request", "FAIL: login identity HTTP 400 invalid_credentials", "FAIL: login identity HTTP 400 unsupported_grant_type", "FAIL: login identity HTTP 400 unauthorized_client", "FAIL: login identity HTTP 400 invalid_client", "FAIL: login identity HTTP 400 access_denied", "FAIL: login identity HTTP 400 unknown", "FAIL: login identity HTTP 401 invalid_grant", "FAIL: login identity HTTP 401 invalid_request", "FAIL: login identity HTTP 401 invalid_credentials", "FAIL: login identity HTTP 401 unsupported_grant_type", "FAIL: login identity HTTP 401 unauthorized_client", "FAIL: login identity HTTP 401 invalid_client", "FAIL: login identity HTTP 401 access_denied", "FAIL: login identity HTTP 401 unknown", "FAIL: login identity HTTP 403 invalid_grant", "FAIL: login identity HTTP 403 invalid_request", "FAIL: login identity HTTP 403 invalid_credentials", "FAIL: login identity HTTP 403 unsupported_grant_type", "FAIL: login identity HTTP 403 unauthorized_client", "FAIL: login identity HTTP 403 invalid_client", "FAIL: login identity HTTP 403 access_denied", "FAIL: login identity HTTP 403 unknown", "FAIL: login identity HTTP 401", "FAIL: login identity HTTP 403", "FAIL: login identity HTTP 404", "FAIL: login identity HTTP 422", "FAIL: login identity HTTP 429", "FAIL: login identity HTTP 500", "FAIL: login identity HTTP 502", "FAIL: login identity HTTP 503", "FAIL: login server verification", "FAIL: login keychain save", "FAIL: login complete"].contains(result) else {
+              ["PASS", "FAIL: login", "FAIL: restore", "FAIL: circles", "FAIL: native upload", "FAIL: logout", "FAIL: expired", "FAIL: rejected-refresh", "FAIL: signed-out", "FAIL: input", "FAIL: login not started", "FAIL: login input validation", "FAIL: login keychain clear", "FAIL: login identity transport", "FAIL: login identity response", "FAIL: login identity HTTP 400", "FAIL: login identity HTTP 400 invalid_grant", "FAIL: login identity HTTP 400 invalid_request", "FAIL: login identity HTTP 400 invalid_credentials", "FAIL: login identity HTTP 400 unsupported_grant_type", "FAIL: login identity HTTP 400 unauthorized_client", "FAIL: login identity HTTP 400 invalid_client", "FAIL: login identity HTTP 400 access_denied", "FAIL: login identity HTTP 400 unknown", "FAIL: login identity HTTP 401 invalid_grant", "FAIL: login identity HTTP 401 invalid_request", "FAIL: login identity HTTP 401 invalid_credentials", "FAIL: login identity HTTP 401 unsupported_grant_type", "FAIL: login identity HTTP 401 unauthorized_client", "FAIL: login identity HTTP 401 invalid_client", "FAIL: login identity HTTP 401 access_denied", "FAIL: login identity HTTP 401 unknown", "FAIL: login identity HTTP 403 invalid_grant", "FAIL: login identity HTTP 403 invalid_request", "FAIL: login identity HTTP 403 invalid_credentials", "FAIL: login identity HTTP 403 unsupported_grant_type", "FAIL: login identity HTTP 403 unauthorized_client", "FAIL: login identity HTTP 403 invalid_client", "FAIL: login identity HTTP 403 access_denied", "FAIL: login identity HTTP 403 unknown", "FAIL: login identity HTTP 401", "FAIL: login identity HTTP 403", "FAIL: login identity HTTP 404", "FAIL: login identity HTTP 422", "FAIL: login identity HTTP 429", "FAIL: login identity HTTP 500", "FAIL: login identity HTTP 502", "FAIL: login identity HTTP 503", "FAIL: login server verification", "FAIL: login keychain save", "FAIL: login complete"].contains(result) else {
             call.reject("Unavailable"); return
         }
         do {
@@ -220,6 +221,40 @@ public class SessionPlugin: CAPPlugin, CAPBridgedPlugin {
         #endif
     }
 
+    @objc func seedUploadTestVideo(_ call: CAPPluginCall) {
+        guard requireLocalApp(call) else { return }
+        #if targetEnvironment(simulator)
+        guard ProcessInfo.processInfo.arguments.contains("--positive-login") else { call.reject("Unavailable"); return }
+        do {
+            let directory = FileManager.default.temporaryDirectory.appendingPathComponent("UploadTest", isDirectory: true)
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            let id = UUID().uuidString
+            let file = directory.appendingPathComponent(id + ".mp4")
+            try FileManager.default.copyItem(at: Bundle.main.bundleURL.appendingPathComponent("public/inbox-test.mp4"), to: file)
+            let writer = try FileHandle(forWritingTo: file)
+            let padding = 8 * 1024 * 1024 + 8
+            var boxSize = UInt32(padding).bigEndian
+            writer.seekToEndOfFile()
+            writer.write(Data(bytes: &boxSize, count: 4))
+            writer.write(Data("free".utf8))
+            writer.write(Data(repeating: 0x5a, count: padding - 8))
+            writer.closeFile()
+            call.resolve(["id":id])
+        } catch { call.reject("Fixture unavailable") }
+        #else
+        call.reject("Unavailable")
+        #endif
+    }
+
+    private func uploadDirectory() -> URL? {
+        #if targetEnvironment(simulator)
+        if ProcessInfo.processInfo.arguments.contains("--positive-login") {
+            return FileManager.default.temporaryDirectory.appendingPathComponent("UploadTest", isDirectory: true)
+        }
+        #endif
+        return InboxViewController.inbox()
+    }
+
     private let uploadQueue = DispatchQueue(label: "com.sharenlearn.preview-upload")
     private final class NoRedirect: NSObject, URLSessionTaskDelegate {
         func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {
@@ -231,7 +266,7 @@ public class SessionPlugin: CAPPlugin, CAPBridgedPlugin {
               let token = call.getString("token"), !token.isEmpty, token.rangeOfCharacter(from: .whitespacesAndNewlines) == nil,
               let circle = call.getString("circle"), let category = call.getString("category"),
               let folder = call.getString("folder"), let title = call.getString("title"), let note = call.getString("note"),
-              let directory = InboxViewController.inbox() else { call.reject("Invalid upload"); return }
+              let directory = uploadDirectory() else { call.reject("Invalid upload"); return }
         uploadQueue.async {
             let config = URLSessionConfiguration.ephemeral
             config.httpShouldSetCookies = false
