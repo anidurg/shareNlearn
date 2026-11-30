@@ -1,6 +1,8 @@
 import { useEffect, useState, type FormEvent } from "react";
 
+type UploadDetails = {id:string;circle:string;category:string;folder:string;title:string;note:string};
 type NativeAuth = {
+  uploadPreviewVideo(details: UploadDetails): Promise<{stored:boolean}>;
   signInFromIOS(email: string, password: string): Promise<string>;
   restoreIOSSession(): Promise<boolean>;
   authenticatedIOSRequest(path: string): Promise<Response>;
@@ -39,8 +41,8 @@ async function loadTestCircles(): Promise<Response> {
   return (await adapter()).authenticatedIOSRequest("/api/native-test-circles");
 }
 
-export function NativeVideoDetails({ video, onCancel, loadCircles = loadTestCircles }: {
-  video: PendingVideo; onCancel: () => void; loadCircles?: () => Promise<Response>;
+export function NativeVideoDetails({ video, onCancel, loadCircles = loadTestCircles, upload }: {
+  video: PendingVideo; onCancel: () => void; loadCircles?: () => Promise<Response>; upload?: (details: UploadDetails) => Promise<{stored:boolean}>;
 }) {
   const [previewCircles, setPreviewCircles] = useState<TestCircle[]>([]);
   const [circleStatus, setCircleStatus] = useState("Loading test circles…");
@@ -97,11 +99,24 @@ export function NativeVideoDetails({ video, onCancel, loadCircles = loadTestCirc
     if (!categoryValid) setCategory("");
     if (!folderValid) setFolder("");
   }, [categoryValid, folderValid, circleStatus]);
+  const [uploading, setUploading] = useState(false);
+  const [uploaded, setUploaded] = useState(false);
+  const [uploadError, setUploadError] = useState("");
+  async function share() {
+    if (!upload || !complete || uploading || uploaded) return;
+    setUploading(true); setUploadError("");
+    try {
+      if (!(await upload({id:video.id,circle,category,folder,title:title.trim(),note})).stored) throw new Error();
+      setUploaded(true);
+    } catch { setUploadError("Upload could not be confirmed. Your video is retained."); }
+    finally { setUploading(false); }
+  }
   const complete = !!destination && categoryValid && folderValid && title.trim().length > 0;
   return <section aria-label="Video details">
     <h3>Keep this in a circle</h3>
     <p>{(video.size / (1024 * 1024)).toFixed(2)} MB · MP4</p>
     <p className="field-hint">Development preview: server-filtered synthetic memberships only.</p>
+    <fieldset disabled={uploading || uploaded}>
     <label className="field"><span>Circle</span>
       <select disabled={!previewCircles.length} value={previewCircles.some(row => row.id === circle) ? circle : ""} onChange={e => { setCircle(e.target.value); setCategory(""); setFolder(""); }}>
         <option value="">Select a test circle</option>
@@ -128,9 +143,11 @@ export function NativeVideoDetails({ video, onCancel, loadCircles = loadTestCirc
     <label className="field"><span>Anything else (optional)</span>
       <textarea value={note} onChange={e => setNote(e.target.value)} rows={4} maxLength={2000} />
     </label>
-    <p role="status">{complete ? "Details ready. Upload is not enabled yet." : "Choose a test circle, video category and enter a title."}</p>
-    <button type="button" className="btn btn-primary" disabled>Share video</button>
-    <button type="button" className="btn" onClick={onCancel}>Cancel details</button>
+    </fieldset>
+    <p role="status">{uploaded ? "Video stored privately in the test environment. Local copy retained." : uploading ? "Uploading test video…" : complete ? (upload ? "Details ready. Upload to private test storage." : "Details ready. Upload is not enabled yet.") : "Choose a test circle, video category and enter a title."}</p>
+    {uploadError && <p role="alert">{uploadError}</p>}
+    <button type="button" className="btn btn-primary" disabled={!upload || !complete || uploading || uploaded} onClick={() => void share()}>Share video</button>
+    <button type="button" className="btn" disabled={uploading} onClick={onCancel}>Cancel details</button>
     <p className="field-hint">Details are temporary. Canceling leaves the video on this device.</p>
   </section>;
 }
@@ -197,9 +214,9 @@ function NativeVideoInbox() {
     {videos.length > 0 && <ul>{videos.map((video, index) =>
       <li key={video.id}>Video {index + 1} — {(video.size / (1024 * 1024)).toFixed(2)} MB <button type="button" className="btn" disabled={previewing} onClick={() => void preview(video.id)}>Preview</button> <button type="button" className="btn" disabled={previewing} onClick={() => setSelectedId(video.id)}>Add details</button></li>
     )}</ul>}
-    {selected && <NativeVideoDetails key={selected.id} video={selected} onCancel={() => setSelectedId(null)} />}
+    {selected && <NativeVideoDetails key={selected.id} video={selected} onCancel={() => setSelectedId(null)} upload={async details => (await adapter()).uploadPreviewVideo(details)} />}
     {previewError && <p className="form-error">{previewError}</p>}
-    <p>Videos remain on this device. Upload is not enabled yet.</p>
+    <p>Use non-sensitive test videos only. Uploads go to private test storage; local copies are retained.</p>
   </section>;
 }
 
