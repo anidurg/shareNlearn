@@ -4,7 +4,7 @@ type NativeAuth = {
   signInFromIOS(email: string, password: string): Promise<string>;
   restoreIOSSession(): Promise<boolean>;
   authenticatedIOSRequest(path: string): Promise<Response>;
-  logoutFromIOS(): Promise<void>;
+  logoutFromIOS(): Promise<boolean>;
 };
 
 export function isNativeIOS(): boolean {
@@ -66,8 +66,9 @@ export function NativeAuthCheckpoint() {
     setBusy(true);
     setError("");
     try {
-      await (await adapter()).logoutFromIOS();
+      const confirmed = await (await adapter()).logoutFromIOS();
       setSignedIn(false);
+      if (!confirmed) setError("Signed out on this device; server logout could not be confirmed.");
     } catch {
       setError("Sign-out could not be fully confirmed. Please retry.");
     } finally { setBusy(false); }
