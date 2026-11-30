@@ -146,7 +146,7 @@ jobs:
           umask 077
           python3 -c 'import os,json,sys; e=os.environ["IOS_TEST_EMAIL"]; p=os.environ["IOS_TEST_PASSWORD"]; assert e and p, "Missing test secrets"; open(sys.argv[1],"w").write(json.dumps({"email":e,"password":p}))' "$INPUT"
           unset IOS_TEST_EMAIL IOS_TEST_PASSWORD
-          for phase in login restore signed-out; do
+          for phase in login restore signed-out rejected-refresh; do
             rm -f "$RESULT"
             xcrun simctl launch "$DEVICE" com.sharenlearn.app "--positive-$phase"
             for attempt in $(seq 1 90); do
