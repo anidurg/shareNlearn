@@ -56,6 +56,18 @@ try {
   if (calls !== 0) throw new Error();
   await rejects(() => nativeApiRequest(mock,origin,path,dummy));
   if (calls !== 1) throw new Error();
+  stage = "circle rejection";
+  const circlePath = "/api/native-test-circles";
+  const denied = await requestFromIOS(circlePath, "invalid.authentication.token");
+  if (denied.status !== 401 || (await denied.json()).circles !== undefined) throw new Error();
+  const before = calls;
+  for (const [host, route, init] of [
+    ["https://share-n-learn.netlify.app", circlePath, {}],
+    [origin, circlePath + "?circle=test-restricted", {}],
+    [origin, circlePath, {method:"POST"}],
+    [origin, circlePath, {method:"DELETE"}]
+  ]) await rejects(() => nativeApiRequest(mock,host,route,dummy,init));
+  if (calls !== before) throw new Error();
   stage = "video inbox";
   if ((await plugin.testVideoInbox()).passed !== true) throw new Error();
   stage = "reporting";
