@@ -43,6 +43,17 @@ if (plugin) {
         if (destination.categories.map(row=>row.id).join(",") !== category ||
             destination.folders.map(row=>row.id).join(",") !== folder) throw new Error();
       }
+      stage = "native upload";
+      const {id} = await plugin.seedUploadTestVideo();
+      const details = {id,circle:"test-music",category:"music-songs",folder:"music-lessons",title:"Generated simulator fixture",note:"Synthetic MP4"};
+      let rejected = false;
+      try { await auth.uploadPreviewVideo({...details,category:"music-notes"}); } catch { rejected = true; }
+      if (!rejected) throw new Error();
+      if (!(await auth.uploadPreviewVideo(details)).stored) throw new Error();
+      if (!(await auth.uploadPreviewVideo(details)).stored) throw new Error();
+      rejected = false;
+      try { await auth.uploadPreviewVideo({...details,title:"Conflicting retry"}); } catch { rejected = true; }
+      if (!rejected) throw new Error();
       await plugin.reportPositiveTest({result:"PASS"});
     } else if (input.phase === "restore") {
       stage = "restore";
