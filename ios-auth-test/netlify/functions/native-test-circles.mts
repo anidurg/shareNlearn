@@ -15,6 +15,18 @@ export default async (_req: Request, context: Context) => {
     {id:"test-text",name:"Text-only test circle",active:true,video:false},
     {id:"test-restricted",name:"Restricted test circle",active:false,video:true},
   ];
-  return Response.json({circles:memberships.filter(row=>row.active && row.video).map(({id,name})=>({id,name}))},{headers});
+  const destinations = {
+    "test-music": {categories:[{id:"music-songs",name:"Songs",video:true},{id:"music-notes",name:"Notes",video:false}],folders:[{id:"music-lessons",name:"Music lessons",visible:true},{id:"music-hidden",name:"Hidden",visible:false}]},
+    "test-learning": {categories:[{id:"learning-clips",name:"Learning clips",video:true}],folders:[{id:"learning-practice",name:"Practice",visible:true}]},
+  };
+  const eligible = memberships.filter(row=>row.active && row.video);
+  const options = Object.fromEntries(eligible.map(row=>{
+    const destination = destinations[row.id as keyof typeof destinations];
+    return [row.id,{
+      categories:destination.categories.filter(c=>c.video).map(({id,name})=>({id,name})),
+      folders:destination.folders.filter(f=>f.visible).map(({id,name})=>({id,name})),
+    }];
+  }));
+  return Response.json({options,circles:memberships.filter(row=>row.active && row.video).map(({id,name})=>({id,name}))},{headers});
 };
 export const config: Config = {path:"/api/native-test-circles",method:["GET"]};
