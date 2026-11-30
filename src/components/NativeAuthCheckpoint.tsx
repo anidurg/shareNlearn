@@ -33,7 +33,13 @@ type PendingVideo = { id: string; size: number };
 
 type TestCircle = { id: string; name: string };
 
-function NativeVideoDetails({ video, onCancel }: { video: PendingVideo; onCancel: () => void }) {
+async function loadTestCircles(): Promise<Response> {
+  return (await adapter()).authenticatedIOSRequest("/api/native-test-circles");
+}
+
+export function NativeVideoDetails({ video, onCancel, loadCircles = loadTestCircles }: {
+  video: PendingVideo; onCancel: () => void; loadCircles?: () => Promise<Response>;
+}) {
   const [previewCircles, setPreviewCircles] = useState<TestCircle[]>([]);
   const [circleStatus, setCircleStatus] = useState("Loading test circles…");
   const [circle, setCircle] = useState("");
@@ -45,7 +51,7 @@ function NativeVideoDetails({ video, onCancel }: { video: PendingVideo; onCancel
       setPreviewCircles([]);
       setCircleStatus("Loading test circles…");
       try {
-        const response = await (await adapter()).authenticatedIOSRequest("/api/native-test-circles");
+        const response = await loadCircles();
         if (!response.ok) throw new Error();
         const data = await response.json();
         if (!Array.isArray(data.circles) || !data.circles.every((row: TestCircle) =>
@@ -70,7 +76,7 @@ function NativeVideoDetails({ video, onCancel }: { video: PendingVideo; onCancel
       document.removeEventListener("visibilitychange", visible);
       window.removeEventListener("focus", refresh);
     };
-  }, []);
+  }, [loadCircles]);
   const [title, setTitle] = useState("");
   const [note, setNote] = useState("");
   const complete = previewCircles.some(row => row.id === circle) && title.trim().length > 0;
