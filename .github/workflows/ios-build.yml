@@ -135,6 +135,13 @@ jobs:
           done
           echo "React login simulator test timed out"
           exit 1
+      - name: Test isolated synthetic upload endpoint
+        if: github.ref == 'refs/heads/feature/ios-app' && ((github.event_name == 'workflow_dispatch' && inputs.positive_auth) || (github.event_name == 'push' && github.event.head_commit.message == 'Run one-time synthetic upload endpoint tests'))
+        env:
+          IOS_TEST_EMAIL: ${{ secrets.IOS_TEST_EMAIL }}
+          IOS_TEST_PASSWORD: ${{ secrets.IOS_TEST_PASSWORD }}
+        run: python3 "${GITHUB_WORKSPACE}/native-ios/test-upload-endpoint.py"
+
       - name: Prepare positive authentication simulator build
         if: github.ref == 'refs/heads/feature/ios-app' && github.event_name == 'workflow_dispatch' && inputs.positive_auth
         run: |
