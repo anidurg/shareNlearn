@@ -141,3 +141,12 @@ export function logoutFromIOS(): Promise<boolean> {
     return true;
   });
 }
+
+const previewUpload = registerPlugin<{uploadPreviewVideo(options: {id:string;circle:string;category:string;folder:string;title:string;note:string;token:string}):Promise<{stored:boolean}>}>("NativeSession");
+export function uploadPreviewVideo(details: {id:string;circle:string;category:string;folder:string;title:string;note:string}): Promise<{stored:boolean}> {
+  return serialized(async () => {
+    const token = await freshToken();
+    if (!token) throw new Error("Sign in required");
+    return previewUpload.uploadPreviewVideo({...details,token});
+  });
+}
