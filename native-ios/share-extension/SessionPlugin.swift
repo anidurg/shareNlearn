@@ -16,7 +16,18 @@ public class SessionPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "reportPositiveTest", returnType: CAPPluginReturnPromise)
     ]
 
+    private func requireLocalApp(_ call: CAPPluginCall) -> Bool {
+        guard let url = bridge?.webView?.url,
+              url.scheme == "capacitor", url.host == "localhost",
+              url.port == nil, url.user == nil, url.password == nil else {
+            call.reject("Unavailable")
+            return false
+        }
+        return true
+    }
+
     @objc func reportSmokeTest(_ call: CAPPluginCall) {
+        guard requireLocalApp(call) else { return }
         #if targetEnvironment(simulator)
         guard ProcessInfo.processInfo.arguments.contains("--native-smoke-test"),
               let result = call.getString("result"), ["PASS", "FAIL: bridge", "FAIL: initial clear", "FAIL: save", "FAIL: load", "FAIL: delete", "FAIL: verify deletion", "FAIL: HTTP request", "FAIL: HTTP status", "FAIL: HTTP response", "FAIL: reporting"].contains(result) else {
@@ -35,6 +46,7 @@ public class SessionPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     @objc func reactTestEnabled(_ call: CAPPluginCall) {
+        guard requireLocalApp(call) else { return }
         #if targetEnvironment(simulator)
         call.resolve(["enabled": ProcessInfo.processInfo.arguments.contains("--native-react-test")])
         #else
@@ -43,6 +55,7 @@ public class SessionPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     @objc func reportReactTest(_ call: CAPPluginCall) {
+        guard requireLocalApp(call) else { return }
         #if targetEnvironment(simulator)
         guard ProcessInfo.processInfo.arguments.contains("--native-react-test"),
               let result = call.getString("result"),
@@ -62,6 +75,7 @@ public class SessionPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     @objc func positiveTestInput(_ call: CAPPluginCall) {
+        guard requireLocalApp(call) else { return }
         #if targetEnvironment(simulator)
         let args = ProcessInfo.processInfo.arguments
         guard let phase = ["login", "restore", "signed-out"].first(where: { args.contains("--positive-" + $0) }) else {
@@ -85,6 +99,7 @@ public class SessionPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     @objc func reportPositiveTest(_ call: CAPPluginCall) {
+        guard requireLocalApp(call) else { return }
         #if targetEnvironment(simulator)
         guard ["login", "restore", "signed-out"].contains(where: { ProcessInfo.processInfo.arguments.contains("--positive-" + $0) }),
               let result = call.getString("result"),
@@ -102,6 +117,7 @@ public class SessionPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     @objc func save(_ call: CAPPluginCall) {
+        guard requireLocalApp(call) else { return }
         guard let token = call.getString("refreshToken"), !token.isEmpty,
               let data = token.data(using: .utf8) else {
             call.reject("Invalid session")
@@ -112,6 +128,7 @@ public class SessionPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     @objc func load(_ call: CAPPluginCall) {
+        guard requireLocalApp(call) else { return }
         do {
             guard let data = try SessionKeychain.load() else {
                 call.resolve(["hasSession": false])
@@ -126,6 +143,7 @@ public class SessionPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     @objc func clear(_ call: CAPPluginCall) {
+        guard requireLocalApp(call) else { return }
         do { try SessionKeychain.clear(); call.resolve() }
         catch let failure as SessionKeychain.Failure {
             #if targetEnvironment(simulator)
