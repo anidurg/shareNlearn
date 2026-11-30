@@ -11,6 +11,10 @@ final class InboxViewController: UIViewController {
 
     static func pendingVideos() throws -> [URL] {
         guard let directory = inbox() else { throw CocoaError(.fileReadNoPermission) }
+        return try pendingVideos(in: directory)
+    }
+
+    static func pendingVideos(in directory: URL) throws -> [URL] {
         let fm = FileManager.default
         guard fm.fileExists(atPath: directory.path) else { return [] }
         return try fm.contentsOfDirectory(at: directory, includingPropertiesForKeys: [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey], options: [.skipsHiddenFiles]).filter { url in
@@ -20,5 +24,10 @@ final class InboxViewController: UIViewController {
                   let size = values.fileSize, size > 0, size <= 50 * 1024 * 1024 else { return false }
             return true
         }.sorted { $0.lastPathComponent < $1.lastPathComponent }
+    }
+
+    static func video(id: String, in directory: URL) throws -> URL? {
+        guard UUID(uuidString: id) != nil else { return nil }
+        return try pendingVideos(in: directory).first { $0.deletingPathExtension().lastPathComponent == id }
     }
 }
