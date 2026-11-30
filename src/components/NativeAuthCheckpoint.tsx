@@ -32,6 +32,8 @@ async function verify(auth: NativeAuth): Promise<boolean> {
 type PendingVideo = { id: string; size: number };
 
 type TestCircle = { id: string; name: string };
+type Destination = { categories: TestCircle[]; folders: TestCircle[] };
+const validChoices = (rows: unknown): rows is TestCircle[] => Array.isArray(rows) && rows.every(row => row && typeof row.id === "string" && row.id.length > 0 && typeof row.name === "string") && new Set(rows.map(row => row.id)).size === rows.length;
 
 async function loadTestCircles(): Promise<Response> {
   return (await adapter()).authenticatedIOSRequest("/api/native-test-circles");
@@ -43,27 +45,35 @@ export function NativeVideoDetails({ video, onCancel, loadCircles = loadTestCirc
   const [previewCircles, setPreviewCircles] = useState<TestCircle[]>([]);
   const [circleStatus, setCircleStatus] = useState("Loading test circles…");
   const [circle, setCircle] = useState("");
+  const [destinations, setDestinations] = useState<Record<string, Destination>>({});
+  const [category, setCategory] = useState("");
+  const [folder, setFolder] = useState("");
   useEffect(() => {
     let active = true;
     let generation = 0;
     async function refresh() {
       const current = ++generation;
       setPreviewCircles([]);
+      setDestinations({});
       setCircleStatus("Loading test circles…");
       try {
         const response = await loadCircles();
         if (!response.ok) throw new Error();
         const data = await response.json();
-        if (!Array.isArray(data.circles) || !data.circles.every((row: TestCircle) =>
-          row && typeof row.id === "string" && typeof row.name === "string")) throw new Error();
+        if (!validChoices(data.circles) || !data.options || !data.circles.every((row: TestCircle) =>
+          Object.prototype.hasOwnProperty.call(data.options, row.id) &&
+          validChoices(data.options[row.id]?.categories) && validChoices(data.options[row.id]?.folders))) throw new Error();
         if (!active || current !== generation) return;
         const rows: TestCircle[] = data.circles;
         setPreviewCircles(rows);
+        setDestinations(data.options);
         setCircle(id => rows.some(row => row.id === id) ? id : "");
         setCircleStatus(rows.length ? "" : "No eligible test circles.");
       } catch {
         if (!active || current !== generation) return;
         setCircle("");
+        setCategory("");
+        setFolder("");
         setCircleStatus("Unable to load test circles.");
       }
     }
@@ -79,25 +89,46 @@ export function NativeVideoDetails({ video, onCancel, loadCircles = loadTestCirc
   }, [loadCircles]);
   const [title, setTitle] = useState("");
   const [note, setNote] = useState("");
-  const complete = previewCircles.some(row => row.id === circle) && title.trim().length > 0;
+  const destination = previewCircles.some(row => row.id === circle) ? destinations[circle] : undefined;
+  const categoryValid = destination?.categories.some(row => row.id === category) ?? false;
+  const folderValid = folder === "" || (destination?.folders.some(row => row.id === folder) ?? false);
+  useEffect(() => {
+    if (circleStatus === "Loading test circles…") return;
+    if (!categoryValid) setCategory("");
+    if (!folderValid) setFolder("");
+  }, [categoryValid, folderValid, circleStatus]);
+  const complete = !!destination && categoryValid && folderValid && title.trim().length > 0;
   return <section aria-label="Video details">
     <h3>Keep this in a circle</h3>
     <p>{(video.size / (1024 * 1024)).toFixed(2)} MB · MP4</p>
     <p className="field-hint">Development preview: server-filtered synthetic memberships only.</p>
     <label className="field"><span>Circle</span>
-      <select disabled={!previewCircles.length} value={previewCircles.some(row => row.id === circle) ? circle : ""} onChange={e => setCircle(e.target.value)}>
+      <select disabled={!previewCircles.length} value={previewCircles.some(row => row.id === circle) ? circle : ""} onChange={e => { setCircle(e.target.value); setCategory(""); setFolder(""); }}>
         <option value="">Select a test circle</option>
         {previewCircles.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}
       </select>
     </label>
     {circleStatus && <p role="status">{circleStatus}</p>}
+    <label className="field"><span>Category</span>
+      <select disabled={!destination?.categories.length} value={categoryValid ? category : ""} onChange={e => setCategory(e.target.value)}>
+        <option value="">Select a video category</option>
+        {destination?.categories.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}
+      </select>
+    </label>
+    {destination && !destination.categories.length && <p>No video categories available.</p>}
+    <label className="field"><span>Folder (optional)</span>
+      <select disabled={!destination} value={folderValid ? folder : ""} onChange={e => setFolder(e.target.value)}>
+        <option value="">Top of circle</option>
+        {destination?.folders.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}
+      </select>
+    </label>
     <label className="field"><span>Title</span>
       <input value={title} onChange={e => setTitle(e.target.value)} placeholder="What is it?" maxLength={200} />
     </label>
     <label className="field"><span>Anything else (optional)</span>
       <textarea value={note} onChange={e => setNote(e.target.value)} rows={4} maxLength={2000} />
     </label>
-    <p role="status">{complete ? "Details ready. Upload is not enabled yet." : "Choose a test circle and enter a title."}</p>
+    <p role="status">{complete ? "Details ready. Upload is not enabled yet." : "Choose a test circle, video category and enter a title."}</p>
     <button type="button" className="btn btn-primary" disabled>Share video</button>
     <button type="button" className="btn" onClick={onCancel}>Cancel details</button>
     <p className="field-hint">Details are temporary. Canceling leaves the video on this device.</p>
