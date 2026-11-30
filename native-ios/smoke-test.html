@@ -27,6 +27,35 @@ try {
   if (response.status !== 200) throw new Error("Unexpected HTTP status");
   stage = "HTTP response";
   if ((await response.json()).authenticated !== false) throw new Error("Unexpected probe result");
+  stage = "security rejection";
+  const { nativeApiRequest } = await import("./security-test-api.js");
+  let calls = 0;
+  const mock = { request: async () => { calls++; return {status:302,data:"",headers:{}}; } };
+  const origin = "https://share-n-learn-ios-test.netlify.app";
+  const path = "/api/native-auth-probe";
+  const rejects = async (fn) => {
+    let rejected = false;
+    try { await fn(); } catch { rejected = true; }
+    if (!rejected) throw new Error();
+  };
+  for (const [host, route, token, init] of [
+    ["https://example.invalid",path,dummy,{}],
+    ["https://share-n-learn.netlify.app",path,dummy,{}],
+    [origin,"//example.invalid/api/native-auth-probe",dummy,{}],
+    [origin,"/api/../api/native-auth-probe",dummy,{}],
+    [origin,path+"?extra=1",dummy,{}],
+    [origin,"/api/other",dummy,{}],
+    [origin,path,dummy,{method:"POST"}],
+    [origin,path,dummy,{body:"dummy"}],
+    [origin,path,dummy,{headers:{Cookie:"dummy"}}],
+    [origin,path,dummy,{headers:{Authorization:"dummy"}}],
+    [origin,path,dummy,{headers:{"X-Extra":"dummy"}}],
+    [origin,path,"",{}],
+    [origin,path,"invalid token",{}]
+  ]) await rejects(() => nativeApiRequest(mock,host,route,token,init));
+  if (calls !== 0) throw new Error();
+  await rejects(() => nativeApiRequest(mock,origin,path,dummy));
+  if (calls !== 1) throw new Error();
   stage = "reporting";
   await plugin.reportSmokeTest({result:"PASS"});
   document.getElementById("status").textContent = "PASS";
