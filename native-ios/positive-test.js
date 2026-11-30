@@ -33,6 +33,16 @@ if (plugin) {
       stage = "restore";
       const logout = await wait(signedIn);
       if ((await plugin.load()).hasSession !== true) throw new Error();
+      stage = "expired";
+      const auth = await import("/native-http.js");
+      const realNow = Date.now;
+      try {
+        // Advance only the JavaScript clock, not the simulator or server.
+        Date.now = () => realNow() + 365 * 24 * 60 * 60 * 1000;
+        const response = await auth.authenticatedIOSRequest("/api/native-auth-probe");
+        if (!response.ok || (await response.json()).authenticated !== true ||
+            auth.nativeLoginDiagnostic() !== "identity response") throw new Error();
+      } finally { Date.now = realNow; }
       stage = "logout";
       logout.click();
       await wait(form);
@@ -42,6 +52,13 @@ if (plugin) {
       stage = "signed-out";
       await wait(form);
       if (document.querySelector('[role="alert"]') || (await plugin.load()).hasSession !== false) throw new Error();
+      await plugin.save({refreshToken:"invalid-simulator-refresh-token"});
+      await plugin.reportPositiveTest({result:"PASS"});
+    } else if (input.phase === "rejected-refresh") {
+      stage = "rejected-refresh";
+      await wait(form);
+      const stored = await plugin.load();
+      if (document.querySelector('[role="alert"]') || stored.hasSession !== false || stored.refreshToken !== undefined) throw new Error();
       await plugin.reportPositiveTest({result:"PASS"});
     }
   } catch {
