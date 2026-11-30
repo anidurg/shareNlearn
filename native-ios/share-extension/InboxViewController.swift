@@ -1,5 +1,6 @@
 import UIKit
 import AVFoundation
+import Darwin
 
 // Local-only prototype: never exposes the App Group to a remote web page.
 final class InboxViewController: UIViewController {
@@ -31,6 +32,42 @@ final class InboxViewController: UIViewController {
         asset.statusOfValue(forKey: "playable", error: nil) == .loaded &&
         asset.statusOfValue(forKey: "tracks", error: nil) == .loaded &&
         asset.isPlayable && !asset.tracks(withMediaType: .video).isEmpty
+    }
+
+    // Native-only reader. No path or bytes are returned through Capacitor.
+    static let chunkBytes = 4 * 1024 * 1024
+    static func readVideoChunks(id: String, in directory: URL,
+                                consume: (Int, Data) throws -> Void) throws {
+        guard let url = try video(id: id, in: directory) else { throw CocoaError(.fileReadNoSuchFile) }
+        let fd = Darwin.open(url.path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK)
+        guard fd >= 0 else { throw CocoaError(.fileReadNoPermission) }
+        let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+        defer { handle.closeFile() }
+        var info = stat()
+        guard fstat(fd, &info) == 0, (info.st_mode & S_IFMT) == S_IFREG,
+              info.st_size > 0, info.st_size <= 50 * 1024 * 1024 else {
+            throw CocoaError(.fileReadCorruptFile)
+        }
+        let asset = AVURLAsset(url: url)
+        let ready = DispatchSemaphore(value: 0)
+        asset.loadValuesAsynchronously(forKeys: ["playable", "tracks"]) { ready.signal() }
+        guard ready.wait(timeout: .now() + 15) == .success, isPlayableVideo(asset) else {
+            throw CocoaError(.fileReadCorruptFile)
+        }
+        var remaining = Int(info.st_size)
+        var index = 0
+        while remaining > 0 {
+            let count = min(chunkBytes, remaining)
+            guard let bytes = try handle.read(upToCount: count), bytes.count == count else {
+                throw CocoaError(.fileReadCorruptFile)
+            }
+            try consume(index, bytes)
+            remaining -= count
+            index += 1
+        }
+        guard (try handle.read(upToCount: 1) ?? Data()).isEmpty else {
+            throw CocoaError(.fileReadCorruptFile)
+        }
     }
 
     static func video(id: String, in directory: URL) throws -> URL? {
