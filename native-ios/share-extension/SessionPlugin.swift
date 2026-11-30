@@ -64,7 +64,7 @@ public class SessionPlugin: CAPPlugin, CAPBridgedPlugin {
         #if targetEnvironment(simulator)
         guard ProcessInfo.processInfo.arguments.contains("--native-react-test"),
               let result = call.getString("result"),
-              ["PASS", "FAIL: login screen", "FAIL: failed login", "FAIL: password clearing", "FAIL: session absence", "FAIL: unexpected error"].contains(result) else {
+              ["PASS", "FAIL: login screen", "FAIL: failed login", "FAIL: password clearing", "FAIL: session absence", "FAIL: video details UI", "FAIL: unexpected error"].contains(result) else {
             call.reject("Unavailable")
             return
         }
