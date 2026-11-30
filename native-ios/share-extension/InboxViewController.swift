@@ -1,4 +1,5 @@
 import UIKit
+import AVFoundation
 
 // Local-only prototype: never exposes the App Group to a remote web page.
 final class InboxViewController: UIViewController {
@@ -24,6 +25,12 @@ final class InboxViewController: UIViewController {
                   let size = values.fileSize, size > 0, size <= 50 * 1024 * 1024 else { return false }
             return true
         }.sorted { $0.lastPathComponent < $1.lastPathComponent }
+    }
+
+    static func isPlayableVideo(_ asset: AVURLAsset) -> Bool {
+        asset.statusOfValue(forKey: "playable", error: nil) == .loaded &&
+        asset.statusOfValue(forKey: "tracks", error: nil) == .loaded &&
+        asset.isPlayable && !asset.tracks(withMediaType: .video).isEmpty
     }
 
     static func video(id: String, in directory: URL) throws -> URL? {
