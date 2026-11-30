@@ -27,6 +27,8 @@ if (plugin && (await plugin.reactTestEnabled()).enabled) {
     stage = "session absence";
     const stored = await plugin.load();
     if (stored?.hasSession !== false || stored.refreshToken !== undefined) throw new Error();
+    stage = "video details UI";
+    await (await import("./video-details-test.js")).testVideoDetails();
     await plugin.reportReactTest({ result: "PASS" });
   } catch {
     await plugin.reportReactTest({ result: "FAIL: " + stage });
