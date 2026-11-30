@@ -166,6 +166,46 @@ public class SessionPlugin: CAPPlugin, CAPBridgedPlugin {
                         call.reject("Asset validation failed"); return
                     }
                 }
+                // Extend the valid MP4 with a legal ISO BMFF free box to cross
+                // two chunk boundaries without needing a large encoded fixture.
+                let padding = 8 * 1024 * 1024 + 8
+                var boxSize = UInt32(padding).bigEndian
+                let writer = try FileHandle(forWritingTo: good)
+                writer.seekToEndOfFile()
+                writer.write(Data(bytes: &boxSize, count: 4))
+                writer.write(Data("free".utf8))
+                writer.write(Data(repeating: 0x5a, count: padding - 8))
+                writer.closeFile()
+                let expected = try Data(contentsOf: good)
+                var received = Data()
+                var nextIndex = 0
+                try InboxViewController.readVideoChunks(id: valid, in: directory) { index, bytes in
+                    guard index == nextIndex, bytes.count == min(InboxViewController.chunkBytes, expected.count - received.count) else {
+                        throw CocoaError(.fileReadCorruptFile)
+                    }
+                    received.append(bytes)
+                    nextIndex += 1
+                }
+                guard received == expected, nextIndex == 3 else {
+                    call.reject("Chunk integrity failed"); return
+                }
+                for id in [corrupt, "../" + valid, UUID().uuidString, oversized.deletingPathExtension().lastPathComponent] {
+                    var consumed = false
+                    var rejected = false
+                    do {
+                        try InboxViewController.readVideoChunks(id: id, in: directory) { _, _ in consumed = true }
+                    } catch { rejected = true }
+                    guard rejected, !consumed else { call.reject("Chunk rejection failed"); return }
+                }
+                var stopped = false
+                do {
+                    try InboxViewController.readVideoChunks(id: valid, in: directory) { _, _ in
+                        throw CocoaError(.fileReadUnknown)
+                    }
+                } catch { stopped = true }
+                guard stopped, fm.fileExists(atPath: good.path) else {
+                    call.reject("Chunk failure retention failed"); return
+                }
                 try fm.removeItem(at: good)
                 guard try InboxViewController.video(id: valid, in: directory) == nil else {
                     call.reject("Missing video validation failed"); return
