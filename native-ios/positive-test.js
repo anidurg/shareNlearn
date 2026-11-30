@@ -28,6 +28,14 @@ if (plugin) {
       loginForm.requestSubmit();
       await wait(signedIn);
       if ((await plugin.load()).hasSession !== true) throw new Error();
+      stage = "circles";
+      const auth = await import("/native-http.js");
+      const response = await auth.authenticatedIOSRequest("/api/native-test-circles");
+      if (response.status !== 200) throw new Error();
+      const data = await response.json();
+      if (!Array.isArray(data.circles) || data.circles.length !== 2 ||
+          data.circles.map(row => row.id).sort().join(",") !== "test-learning,test-music" ||
+          data.circles.some(row => typeof row.name !== "string" || Object.keys(row).sort().join(",") !== "id,name")) throw new Error();
       await plugin.reportPositiveTest({result:"PASS"});
     } else if (input.phase === "restore") {
       stage = "restore";
