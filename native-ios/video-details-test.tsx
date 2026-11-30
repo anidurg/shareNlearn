@@ -63,6 +63,8 @@ export async function testVideoDetails() {
     refresh();
     await wait(()=>select().options.length===3 && !select().disabled);
     choose(music.id);
+    await wait(()=>host.querySelectorAll("select")[1].options[1]?.value==="songs");
+    choose("songs",1);
     await wait(()=>host.textContent?.includes("Details ready."));
     fail=true;
     refresh();
