@@ -17,7 +17,7 @@ export function nativeApiUrl(origin: string, path: string): string {
       origin !== "https://share-n-learn-ios-test.netlify.app") {
     throw new Error("Native API requires an isolated Share & Learn test origin.");
   }
-  if (!path.startsWith("/api/") || /[\\#]/.test(path)) {
+  if (path !== "/api/native-auth-probe") {
     throw new Error("Native API requires a relative API path.");
   }
   const url = new URL(path, base);
@@ -39,7 +39,9 @@ export async function nativeApiRequest(
   if (method !== "GET" || init.body != null) throw new Error("Native writes are not enabled.");
   if (!accessToken || /\s/.test(accessToken)) throw new Error("Native access token required.");
   const headers = new Headers(init.headers);
-  if (headers.has("cookie")) throw new Error("Native API does not accept cookies.");
+  for (const name of headers.keys()) {
+    if (name !== "accept") throw new Error("Native API header refused.");
+  }
   headers.set("Authorization", "Bearer " + accessToken);
   const result = await http.request({
     url, method, headers: Object.fromEntries(headers.entries()),
@@ -48,5 +50,5 @@ export async function nativeApiRequest(
   if (result.status >= 300 && result.status < 400) throw new Error("Native API redirect refused.");
   const body = result.status === 204 || result.status === 205 ? null :
     typeof result.data === "string" ? result.data : JSON.stringify(result.data);
-  return new Response(body, { status: result.status, headers: result.headers });
+  return new Response(body, { status: result.status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
 }
