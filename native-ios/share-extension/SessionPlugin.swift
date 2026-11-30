@@ -1,11 +1,14 @@
 import Capacitor
 import Foundation
+import AVKit
+import AVFoundation
 
 @objc(SessionPlugin)
 public class SessionPlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "SessionPlugin"
     public let jsName = "NativeSession"
     public let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "previewPendingVideo", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "listPendingVideos", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "save", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "load", returnType: CAPPluginReturnPromise),
@@ -115,6 +118,40 @@ public class SessionPlugin: CAPPlugin, CAPBridgedPlugin {
         #else
         call.reject("Unavailable")
         #endif
+    }
+
+    @objc func previewPendingVideo(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            guard self.requireLocalApp(call) else { return }
+            guard let id = call.getString("id"), UUID(uuidString: id) != nil,
+                  let directory = InboxViewController.inbox(),
+                  let presenter = self.bridge?.viewController,
+                  presenter.presentedViewController == nil else {
+                call.reject("Video unavailable"); return
+            }
+            do {
+                guard let url = try InboxViewController.video(id: id, in: directory) else {
+                    call.reject("Video unavailable"); return
+                }
+                let asset = AVURLAsset(url: url)
+                asset.loadValuesAsynchronously(forKeys: ["playable", "tracks"]) {
+                    DispatchQueue.main.async {
+                        guard self.requireLocalApp(call) else { return }
+                        guard asset.statusOfValue(forKey: "playable", error: nil) == .loaded,
+                              asset.statusOfValue(forKey: "tracks", error: nil) == .loaded,
+                              asset.isPlayable, !asset.tracks(withMediaType: .video).isEmpty,
+                              presenter.presentedViewController == nil,
+                              presenter.viewIfLoaded?.window != nil else {
+                            call.reject("Video cannot be played"); return
+                        }
+                        let controller = AVPlayerViewController()
+                        controller.player = AVPlayer(playerItem: AVPlayerItem(asset: asset))
+                        controller.modalPresentationStyle = .fullScreen
+                        presenter.present(controller, animated: true) { call.resolve() }
+                    }
+                }
+            } catch { call.reject("Video unavailable") }
+        }
     }
 
     @objc func listPendingVideos(_ call: CAPPluginCall) {
