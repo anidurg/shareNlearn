@@ -282,14 +282,23 @@ public class SessionPlugin: CAPPlugin, CAPBridgedPlugin {
                 request.setValue(type, forHTTPHeaderField: "Content-Type")
                 let done = DispatchSemaphore(value: 0)
                 var result: [String: Any]?
+                var status = 0
                 let task = session.uploadTask(with: request, from: body) { data, response, error in
                     defer { done.signal() }
+                    status = (response as? HTTPURLResponse)?.statusCode ?? 0
                     if error == nil, (response as? HTTPURLResponse)?.statusCode == 200, let data = data {
                         result = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
                     }
                 }
                 task.resume()
                 guard done.wait(timeout: .now() + 60) == .success else { task.cancel(); throw CocoaError(.fileReadUnknown) }
+                #if targetEnvironment(simulator)
+                if ProcessInfo.processInfo.arguments.contains("--positive-login") {
+                    let log = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("upload-diagnostic.txt")
+                    let previous = (try? String(contentsOf: log, encoding: .utf8)) ?? ""
+                    try? (previous + action + ": HTTP " + String(status) + "\n").write(to: log, atomically: true, encoding: .utf8)
+                }
+                #endif
                 guard let result = result else { throw CocoaError(.fileReadUnknown) }
                 return result
             }
