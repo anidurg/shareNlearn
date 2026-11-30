@@ -114,6 +114,7 @@ jobs:
           rm -f ios/App/App/public/security-test-api.js ios/App/App/public/inbox-test.mp4
           cp www/index.html ios/App/App/public/index.html
           cp react-test.js ios/App/App/public/react-test.js
+          ../node_modules/.bin/esbuild video-details-test.tsx --bundle --platform=browser --format=esm --jsx=automatic --outfile=ios/App/App/public/video-details-test.js
           python3 -c 'from pathlib import Path; p=Path("ios/App/App/public/index.html"); s=p.read_text(); assert "</body>" in s; p.write_text(s.replace("</body>", "<script type=\"module\" src=\"/react-test.js\"></script></body>"))'
           xcodebuild -workspace ios/App/App.xcworkspace -scheme App -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath smoke-build CODE_SIGNING_ALLOWED=YES CODE_SIGNING_REQUIRED=YES CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= build
           APP=smoke-build/Build/Products/Debug-iphonesimulator/App.app
@@ -138,6 +139,8 @@ jobs:
         if: github.ref == 'refs/heads/feature/ios-app' && github.event_name == 'workflow_dispatch' && inputs.positive_auth
         run: |
           set -euo pipefail
+          rm -f ios/App/App/public/video-details-test.js ios/App/App/public/react-test.js
+          cp www/index.html ios/App/App/public/index.html
           cp positive-test.js ios/App/App/public/positive-test.js
           python3 -c 'from pathlib import Path; p=Path("ios/App/App/public/index.html"); s=p.read_text(); assert "</body>" in s; p.write_text(s.replace("</body>", "<script type=\"module\" src=\"/positive-test.js\"></script></body>"))'
           python3 -c 'import json; from pathlib import Path; p=Path("ios/App/App/capacitor.config.json"); c=json.loads(p.read_text()); c["loggingBehavior"]="none"; p.write_text(json.dumps(c))'
