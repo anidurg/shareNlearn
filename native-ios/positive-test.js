@@ -36,6 +36,13 @@ if (plugin) {
       if (!Array.isArray(data.circles) || data.circles.length !== 2 ||
           data.circles.map(row => row.id).sort().join(",") !== "test-learning,test-music" ||
           data.circles.some(row => typeof row.name !== "string" || Object.keys(row).sort().join(",") !== "id,name")) throw new Error();
+      const expected = {"test-music":["music-songs","music-lessons"],"test-learning":["learning-clips","learning-practice"]};
+      if (Object.keys(data.options ?? {}).sort().join(",") !== "test-learning,test-music") throw new Error();
+      for (const [id, [category,folder]] of Object.entries(expected)) {
+        const destination = data.options[id];
+        if (destination.categories.map(row=>row.id).join(",") !== category ||
+            destination.folders.map(row=>row.id).join(",") !== folder) throw new Error();
+      }
       await plugin.reportPositiveTest({result:"PASS"});
     } else if (input.phase === "restore") {
       stage = "restore";
