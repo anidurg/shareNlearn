@@ -2,12 +2,14 @@ import Capacitor
 import Foundation
 import AVKit
 import AVFoundation
+import CryptoKit
 
 @objc(SessionPlugin)
 public class SessionPlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "SessionPlugin"
     public let jsName = "NativeSession"
     public let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "uploadPreviewVideo", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "testVideoInbox", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "previewPendingVideo", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "listPendingVideos", returnType: CAPPluginReturnPromise),
@@ -216,6 +218,63 @@ public class SessionPlugin: CAPPlugin, CAPBridgedPlugin {
         #else
         call.reject("Unavailable")
         #endif
+    }
+
+    private let uploadQueue = DispatchQueue(label: "com.sharenlearn.preview-upload")
+    private final class NoRedirect: NSObject, URLSessionTaskDelegate {
+        func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {
+            completionHandler(nil)
+        }
+    }
+    @objc func uploadPreviewVideo(_ call: CAPPluginCall) {
+        guard requireLocalApp(call), let id = call.getString("id"), UUID(uuidString: id) != nil,
+              let token = call.getString("token"), !token.isEmpty, token.rangeOfCharacter(from: .whitespacesAndNewlines) == nil,
+              let circle = call.getString("circle"), let category = call.getString("category"),
+              let folder = call.getString("folder"), let title = call.getString("title"), let note = call.getString("note"),
+              let directory = InboxViewController.inbox() else { call.reject("Invalid upload"); return }
+        uploadQueue.async {
+            let config = URLSessionConfiguration.ephemeral
+            config.httpShouldSetCookies = false
+            config.urlCache = nil
+            config.timeoutIntervalForRequest = 45
+            let session = URLSession(configuration: config, delegate: NoRedirect(), delegateQueue: nil)
+            defer { session.invalidateAndCancel() }
+            func send(_ action: String, _ method: String, _ body: Data, _ type: String) throws -> [String: Any] {
+                guard let url = URL(string: "https://share-n-learn-ios-test.netlify.app/api/native-video-preview/" + id + "/" + action) else { throw CocoaError(.fileReadUnknown) }
+                var request = URLRequest(url: url)
+                request.httpMethod = method
+                request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
+                request.setValue(type, forHTTPHeaderField: "Content-Type")
+                let done = DispatchSemaphore(value: 0)
+                var result: [String: Any]?
+                let task = session.uploadTask(with: request, from: body) { data, response, error in
+                    defer { done.signal() }
+                    if error == nil, (response as? HTTPURLResponse)?.statusCode == 200, let data = data {
+                        result = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+                    }
+                }
+                task.resume()
+                guard done.wait(timeout: .now() + 60) == .success else { task.cancel(); throw CocoaError(.fileReadUnknown) }
+                guard let result = result else { throw CocoaError(.fileReadUnknown) }
+                return result
+            }
+            do {
+                var digest = SHA256()
+                var size = 0
+                try InboxViewController.readVideoChunks(id: id, in: directory) { index, bytes in
+                    let ack = try send(String(index), "PUT", bytes, "application/octet-stream")
+                    guard ack["index"] as? Int == index, ack["bytes"] as? Int == bytes.count else { throw CocoaError(.fileReadUnknown) }
+                    digest.update(data: bytes)
+                    size += bytes.count
+                }
+                let checksum = digest.finalize().map { String(format: "%02x", $0) }.joined()
+                let body = try JSONSerialization.data(withJSONObject: ["circle":circle,"category":category,"folder":folder,"title":title,"note":note,"size":size,"sha256":checksum] as [String: Any])
+                let ack = try send("complete", "POST", body, "application/json")
+                guard ack["stored"] as? Bool == true, ack["sha256"] as? String == checksum else { throw CocoaError(.fileReadUnknown) }
+                // Keep the local copy during the private preview milestone.
+                call.resolve(["stored":true])
+            } catch { call.reject("Upload could not be confirmed. Video retained.") }
+        }
     }
 
     @objc func previewPendingVideo(_ call: CAPPluginCall) {
