@@ -41,7 +41,7 @@ jobs:
       - name: Prepare clean native project
         run: |
           npm install --no-audit --no-fund
-          npm run build
+          SHARE_N_LEARN_NATIVE_TEST=1 npm run build
           cd native-ios
           npm install --no-audit --no-fund
           node prepare.mjs
@@ -167,6 +167,18 @@ jobs:
           done
           test -s "$APP/public/native-http.js"
           test -f "$APP/public/index.html"
+          python3 - "$APP/public" <<'PY'
+          import pathlib, sys
+          root = pathlib.Path(sys.argv[1])
+          markers = (b'CipherTransformFactory', b'ARCFourCipher', b'pdfjsVersion', b'pdfjs-dist', b'pdf.worker')
+          for p in root.rglob('*'):
+              if p.is_file():
+                  assert 'pdf.worker' not in p.name.lower(), f'Unexpected PDF worker: {p}'
+                  if p.suffix.lower() in ('.js', '.mjs', '.map', '.html'):
+                      data = p.read_bytes()
+                      assert not any(m in data for m in markers), f'Unexpected PDF.js marker: {p}'
+          print('Packaged web assets passed PDF.js marker checks')
+          PY
           cp "$IPA" signed-output/ShareAndLearn.ipa
       - name: Retain signed test IPA
         uses: actions/upload-artifact@v4
