@@ -19,11 +19,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          gh api repos/${{ github.repository }}/actions/runs/46573578139 | jq -e '.conclusion == "success" and .head_branch == "feature/ios-app" and .head_sha == "555cf86475c451099b4a401200121cfbd1c4e0d7" and .path == ".github/workflows/ios-signing.yml"' >/dev/null
+          gh api repos/${{ github.repository }}/actions/runs/46576950587 | jq -e '.conclusion == "success" and .head_branch == "feature/ios-app" and .head_sha == "ef97d98a2754fc05d93617f17c3d56f5028a1775" and .path == ".github/workflows/ios-signing.yml"' >/dev/null
       - uses: actions/download-artifact@v4
         with:
           name: sharenlearn-ios-signed-test
-          run-id: 46573578139
+          run-id: 46576950587
           github-token: ${{ github.token }}
           path: signed
       - name: Verify package and validate with Apple (no upload)
