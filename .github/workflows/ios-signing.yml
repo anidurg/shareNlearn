@@ -17,6 +17,27 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Select Xcode with iOS 26 SDK or later
+        shell: bash
+        run: |
+          set -euo pipefail
+          XCODE=$(python3 - <<'PY'
+          import glob, re
+          candidates=[]
+          for p in glob.glob('/Applications/Xcode*.app'):
+              m=re.fullmatch(r'/Applications/Xcode_(\d+(?:\.\d+)*)\.app',p)
+              if m and int(m.group(1).split('.')[0]) == 26:
+                  candidates.append((tuple(map(int,m.group(1).split('.'))),p))
+          if not candidates:
+              raise SystemExit('No Xcode 26 installation found on runner')
+          print(max(candidates)[1])
+          PY
+          )
+          sudo xcode-select -s "$XCODE/Contents/Developer"
+          xcodebuild -version
+          SDK=$(xcrun --sdk iphoneos --show-sdk-version)
+          echo "iOS SDK: $SDK"
+          test "${SDK%%.*}" -ge 26
       - name: Prepare clean native project
         run: |
           npm install --no-audit --no-fund
