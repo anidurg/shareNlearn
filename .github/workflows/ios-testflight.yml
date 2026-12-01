@@ -1,0 +1,53 @@
+name: iOS TestFlight validation
+on:
+  push:
+    branches: [feature/ios-app]
+    paths: ['.github/workflows/ios-testflight.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  validate:
+    if: github.ref == 'refs/heads/feature/ios-app'
+    environment: ios-testflight
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - name: Verify source build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api repos/${{ github.repository }}/actions/runs/46573578139 | jq -e '.conclusion == "success" and .head_branch == "feature/ios-app" and .head_sha == "555cf86475c451099b4a401200121cfbd1c4e0d7" and .path == ".github/workflows/ios-signing.yml"' >/dev/null
+      - uses: actions/download-artifact@v4
+        with:
+          name: sharenlearn-ios-signed-test
+          run-id: 46573578139
+          github-token: ${{ github.token }}
+          path: signed
+      - name: Verify package and validate with Apple (no upload)
+        shell: bash
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          DIR=$(mktemp -d "$RUNNER_TEMP/testflight.XXXXXX")
+          trap 'rm -rf "$DIR"' EXIT
+          [[ "$ASC_KEY_ID" =~ ^[A-Z0-9]{10}$ ]]
+          [[ "$ASC_ISSUER_ID" =~ ^[0-9a-fA-F-]{36}$ ]]
+          mkdir "$DIR/keys"
+          printf '%s' "$ASC_PRIVATE_KEY" | base64 -D > "$DIR/keys/AuthKey_$ASC_KEY_ID.p8"
+          unset ASC_PRIVATE_KEY
+          openssl pkey -in "$DIR/keys/AuthKey_$ASC_KEY_ID.p8" -check -noout >/dev/null
+          test -s signed/ShareAndLearn.ipa
+          ditto -x -k signed/ShareAndLearn.ipa "$DIR/inspect"
+          APP="$DIR/inspect/Payload/App.app"
+          test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$APP/Info.plist")" = com.sharenlearn.app
+          codesign --verify --deep --strict "$APP"
+          export API_PRIVATE_KEYS_DIR="$DIR/keys"
+          xcrun altool --validate-app -f signed/ShareAndLearn.ipa -t ios --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
+          echo "Apple validation completed; no upload requested"
