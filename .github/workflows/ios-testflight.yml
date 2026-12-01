@@ -1,4 +1,4 @@
-name: iOS TestFlight Build 5 upload
+name: iOS TestFlight Build 6 upload
 on:
   push:
     branches: [feature/ios-app]
@@ -8,7 +8,7 @@ permissions:
   actions: read
 jobs:
   validate:
-    if: github.ref == 'refs/heads/feature/ios-app' && github.event_name == 'push' && github.event.head_commit.message == 'Authorize TestFlight upload of Build 5 from run 46581150606' && github.run_attempt == 1
+    if: github.ref == 'refs/heads/feature/ios-app' && github.event_name == 'push' && github.event.head_commit.message == 'Authorize TestFlight upload of Build 6 from run 46718885720' && github.run_attempt == 1
     environment: ios-testflight
     runs-on: macos-15
     timeout-minutes: 20
@@ -18,14 +18,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          gh api repos/${{ github.repository }}/actions/runs/46581150606 | jq -e '.conclusion == "success" and .head_branch == "feature/ios-app" and .head_sha == "dbfb5a5b34aa899bc769430137bd4a6d2a05700b" and .path == ".github/workflows/ios-signing.yml"' >/dev/null
+          gh api repos/${{ github.repository }}/actions/runs/46718885720 | jq -e '.conclusion == "success" and .head_branch == "feature/ios-app" and .head_sha == "db7a4e2fcd786b391c33004d182dece268060a37" and .path == ".github/workflows/ios-signing.yml"' >/dev/null
       - uses: actions/download-artifact@v4
         with:
           name: sharenlearn-ios-signed-test
-          run-id: 46581150606
+          run-id: 46718885720
           github-token: ${{ github.token }}
           path: signed
-      - name: Verify package, validate and upload Build 5 to Apple
+      - name: Verify package, validate and upload Build 6 to Apple
         shell: bash
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
@@ -48,9 +48,9 @@ jobs:
           test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$APP/Info.plist")" = com.sharenlearn.app
           codesign --verify --deep --strict "$APP"
           test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$APP/Info.plist")" = "1.0"
-          test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleVersion' "$APP/Info.plist")" = "5"
+          test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleVersion' "$APP/Info.plist")" = "6"
           export API_PRIVATE_KEYS_DIR="$DIR/keys"
           xcrun altool --validate-app -f signed/ShareAndLearn.ipa -t ios --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
-          echo "Apple validation completed; uploading verified Build 5"
+          echo "Apple validation completed; uploading verified Build 6"
           xcrun altool --upload-app -f signed/ShareAndLearn.ipa -t ios --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
-          echo "Build 5 upload accepted by Apple; processing may still be pending"
+          echo "Build 6 upload accepted by Apple; processing may still be pending"
