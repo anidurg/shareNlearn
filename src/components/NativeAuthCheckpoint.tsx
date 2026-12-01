@@ -268,6 +268,7 @@ export function NativeAuthCheckpoint() {
     <section className="modal auth-modal">
       <p className="modal-eyebrow">iOS development preview</p>
       <h2 className="modal-title">Share &amp; Learn</h2>
+      <div className="modal-body" style={{ minHeight: 0 }}>
       {!ready ? <p>Checking your session…</p> : signedIn ? <>
         <p className="form-notice">Signed in to the preview.</p>
         <NativeVideoInbox />
@@ -280,6 +281,7 @@ export function NativeAuthCheckpoint() {
         <button className="btn btn-primary" disabled={busy} type="submit">{busy ? "One moment…" : "Log in"}</button>
       </form>}
       {error && <p role="alert" className="form-error">{error}</p>}
+      </div>
     </section>
   </main>;
 }
