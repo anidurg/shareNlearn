@@ -1,0 +1,188 @@
+name: iOS unsigned build
+on:
+  workflow_dispatch:
+    inputs:
+      positive_auth:
+        description: Run dedicated test-account authentication lifecycle
+        type: boolean
+        default: false
+  push:
+    branches: [feature/ios-app]
+    paths: ['native-ios/**', 'src/**', 'public/**', 'index.html', 'package*.json', 'vite.config.ts', '.github/workflows/ios-build.yml']
+permissions:
+  contents: read
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: native-ios
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build bundled React frontend
+        working-directory: .
+        run: |
+          npm install --no-audit --no-fund
+          npm run build
+      - name: Install isolated native dependencies
+        run: npm install --no-audit --no-fund
+      - name: Generate bundled frontend prototype
+        run: |
+          node prepare.mjs
+          npx cap add ios
+          npx cap sync ios
+          ruby add-share-extension.rb
+      - name: Compile without signing
+        run: |
+          xcodebuild -version
+          xcodebuild -workspace ios/App/App.xcworkspace -scheme App -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
+      - name: Verify bundled frontend
+        run: |
+          test -f build/Build/Products/Debug-iphonesimulator/App.app/public/index.html
+          test -d build/Build/Products/Debug-iphonesimulator/App.app/public/assets
+          test -s build/Build/Products/Debug-iphonesimulator/App.app/public/native-http.js
+      - name: Verify embedded Share Extension
+        run: test -f build/Build/Products/Debug-iphonesimulator/App.app/PlugIns/ShareExtension.appex/Info.plist
+      - name: Upload simulator app
+        uses: actions/upload-artifact@v4
+        with:
+          name: sharenlearn-ios-development-simulator
+          path: native-ios/build/Build/Products/Debug-iphonesimulator/App.app
+          if-no-files-found: error
+      - name: Verify anonymous circle API rejection
+        run: |
+          set -euo pipefail
+          STATUS=$(curl --silent --show-error --max-time 30 --output /dev/null --write-out '%{http_code}' https://share-n-learn-ios-test.netlify.app/api/native-test-circles)
+          test "$STATUS" = 401
+      - name: Install video fixture generator
+        run: |
+          if ! command -v ffmpeg >/dev/null 2>&1; then
+            brew install ffmpeg
+          fi
+          ffmpeg -version
+      - name: Run native simulator smoke test
+        timeout-minutes: 12
+        run: |
+          set -euo pipefail
+          DEVICE=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; print(next(d["udid"] for runtime,devices in json.load(sys.stdin)["devices"].items() if "iOS" in runtime for d in devices if d["name"].startswith("iPhone")))')
+          xcrun simctl boot "$DEVICE"
+          xcrun simctl bootstatus "$DEVICE" -b
+          mkdir -p smoke
+          ditto build/Build/Products/Debug-iphonesimulator/App.app smoke/App.app
+          cp smoke-test.html smoke/App.app/public/index.html
+          # Build a separate simulator-signed test app using Xcode's signing machinery.
+          cp smoke-test.html ios/App/App/public/index.html
+          ffmpeg -hide_banner -loglevel error -y -f lavfi -i color=c=blue:s=160x120:r=15 -t 1 -c:v libx264 -pix_fmt yuv420p -movflags +faststart ios/App/App/public/inbox-test.mp4
+          ../node_modules/.bin/esbuild ../src/native-api.ts --bundle --platform=browser --format=esm --outfile=ios/App/App/public/security-test-api.js
+          xcodebuild -workspace ios/App/App.xcworkspace -scheme App -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath smoke-build CODE_SIGNING_ALLOWED=YES CODE_SIGNING_REQUIRED=YES CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= build
+          APP=smoke-build/Build/Products/Debug-iphonesimulator/App.app
+          codesign --verify --verbose "$APP"
+          codesign -d --entitlements :- "$APP"
+          xcrun simctl install "$DEVICE" "$APP"
+          if ! xcrun simctl launch "$DEVICE" com.sharenlearn.app --native-smoke-test; then
+            xcrun simctl spawn "$DEVICE" log show --last 2m --style compact --predicate '(process == "SpringBoard" OR process == "amfid" OR process == "runningboardd") AND eventMessage CONTAINS[c] "sharenlearn"' || true
+            exit 1
+          fi
+          DATA=$(xcrun simctl get_app_container "$DEVICE" com.sharenlearn.app data)
+          RESULT="$DATA/Documents/native-smoke-result.txt"
+          for attempt in $(seq 1 90); do
+            if test -f "$RESULT"; then
+              cat "$RESULT"
+              if test -f "$DATA/Documents/native-keychain-status.txt"; then
+                echo "Keychain OSStatus: $(cat "$DATA/Documents/native-keychain-status.txt")"
+              fi
+              test "$(cat "$RESULT")" = PASS
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "Native smoke test timed out"
+          exit 1
+      - name: Run bundled React login simulator test
+        timeout-minutes: 12
+        run: |
+          set -euo pipefail
+          DEVICE=$(xcrun simctl list devices booted -j | python3 -c 'import json,sys; print(next(d["udid"] for devices in json.load(sys.stdin)["devices"].values() for d in devices if d["state"] == "Booted"))')
+          xcrun simctl terminate "$DEVICE" com.sharenlearn.app
+          rm -f ios/App/App/public/security-test-api.js ios/App/App/public/inbox-test.mp4
+          cp www/index.html ios/App/App/public/index.html
+          cp react-test.js ios/App/App/public/react-test.js
+          ../node_modules/.bin/esbuild video-details-test.tsx --bundle --platform=browser --format=esm --jsx=automatic --outfile=ios/App/App/public/video-details-test.js
+          python3 -c 'from pathlib import Path; p=Path("ios/App/App/public/index.html"); s=p.read_text(); assert "</body>" in s; p.write_text(s.replace("</body>", "<script type=\"module\" src=\"/react-test.js\"></script></body>"))'
+          xcodebuild -workspace ios/App/App.xcworkspace -scheme App -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath smoke-build CODE_SIGNING_ALLOWED=YES CODE_SIGNING_REQUIRED=YES CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= build
+          APP=smoke-build/Build/Products/Debug-iphonesimulator/App.app
+          test -f "$APP/public/react-test.js"
+          grep -q react-test.js "$APP/public/index.html"
+          xcrun simctl install "$DEVICE" "$APP"
+          DATA=$(xcrun simctl get_app_container "$DEVICE" com.sharenlearn.app data)
+          RESULT="$DATA/Documents/native-react-result.txt"
+          rm -f "$RESULT"
+          xcrun simctl launch "$DEVICE" com.sharenlearn.app --native-react-test
+          for attempt in $(seq 1 90); do
+            if test -f "$RESULT"; then
+              cat "$RESULT"
+              test "$(cat "$RESULT")" = PASS
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "React login simulator test timed out"
+          exit 1
+      - name: Test isolated synthetic upload endpoint
+        if: github.ref == 'refs/heads/feature/ios-app' && github.event_name == 'workflow_dispatch' && inputs.positive_auth
+        env:
+          IOS_TEST_EMAIL: ${{ secrets.IOS_TEST_EMAIL }}
+          IOS_TEST_PASSWORD: ${{ secrets.IOS_TEST_PASSWORD }}
+        run: python3 "${GITHUB_WORKSPACE}/native-ios/test-upload-endpoint.py"
+
+      - name: Prepare positive authentication simulator build
+        if: github.ref == 'refs/heads/feature/ios-app' && github.event_name == 'workflow_dispatch' && inputs.positive_auth
+        run: |
+          set -euo pipefail
+          rm -f ios/App/App/public/video-details-test.js ios/App/App/public/react-test.js
+          cp www/index.html ios/App/App/public/index.html
+          cp positive-test.js ios/App/App/public/positive-test.js
+          ffmpeg -hide_banner -loglevel error -y -f lavfi -i color=c=blue:s=160x120:r=15 -t 1 -c:v libx264 -pix_fmt yuv420p -movflags +faststart ios/App/App/public/inbox-test.mp4
+          python3 -c 'from pathlib import Path; p=Path("ios/App/App/public/index.html"); s=p.read_text(); assert "</body>" in s; p.write_text(s.replace("</body>", "<script type=\"module\" src=\"/positive-test.js\"></script></body>"))'
+          python3 -c 'import json; from pathlib import Path; p=Path("ios/App/App/capacitor.config.json"); c=json.loads(p.read_text()); c["loggingBehavior"]="none"; p.write_text(json.dumps(c))'
+          xcodebuild -workspace ios/App/App.xcworkspace -scheme App -configuration Release -destination 'generic/platform=iOS Simulator' -derivedDataPath positive-build CODE_SIGNING_ALLOWED=YES CODE_SIGNING_REQUIRED=YES CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= build
+      - name: Run positive authentication lifecycle
+        if: github.ref == 'refs/heads/feature/ios-app' && github.event_name == 'workflow_dispatch' && inputs.positive_auth
+        timeout-minutes: 12
+        env:
+          IOS_TEST_EMAIL: ${{ secrets.IOS_TEST_EMAIL }}
+          IOS_TEST_PASSWORD: ${{ secrets.IOS_TEST_PASSWORD }}
+        run: |
+          set -euo pipefail
+          DEVICE=$(xcrun simctl list devices booted -j | python3 -c 'import json,sys; print(next(d["udid"] for devices in json.load(sys.stdin)["devices"].values() for d in devices if d["state"] == "Booted"))')
+          xcrun simctl terminate "$DEVICE" com.sharenlearn.app
+          xcrun simctl install "$DEVICE" positive-build/Build/Products/Release-iphonesimulator/App.app
+          DATA=$(xcrun simctl get_app_container "$DEVICE" com.sharenlearn.app data)
+          RESULT="$DATA/Documents/positive-result.txt"
+          INPUT="$DATA/Documents/positive-input.json"
+          trap 'rm -f "$INPUT"; xcrun simctl terminate "$DEVICE" com.sharenlearn.app >/dev/null 2>&1 || true; xcrun simctl uninstall "$DEVICE" com.sharenlearn.app >/dev/null 2>&1 || true' EXIT
+          umask 077
+          python3 -c 'import os,json,sys; e=os.environ["IOS_TEST_EMAIL"]; p=os.environ["IOS_TEST_PASSWORD"]; assert e and p, "Missing test secrets"; open(sys.argv[1],"w").write(json.dumps({"email":e,"password":p}))' "$INPUT"
+          unset IOS_TEST_EMAIL IOS_TEST_PASSWORD
+          for phase in login restore signed-out rejected-refresh; do
+            rm -f "$RESULT"
+            xcrun simctl launch "$DEVICE" com.sharenlearn.app "--positive-$phase"
+            for attempt in $(seq 1 90); do
+              test ! -f "$RESULT" || break
+              sleep 2
+            done
+            if ! test -f "$RESULT"; then echo "Timed out: $phase"; exit 1; fi
+            echo "$phase: $(cat "$RESULT")"
+            if test "$phase" = login && test -f "$DATA/Documents/upload-diagnostic.txt"; then
+              cat "$DATA/Documents/upload-diagnostic.txt"
+            fi
+            test "$(cat "$RESULT")" = PASS
+            xcrun simctl terminate "$DEVICE" com.sharenlearn.app
+          done

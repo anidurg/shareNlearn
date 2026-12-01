@@ -1,0 +1,60 @@
+import UIKit
+import UniformTypeIdentifiers
+
+final class ShareViewController: UIViewController {
+    private var started = false
+    private let group = "group.com.sharenlearn.app"
+    private let limit = 50 * 1024 * 1024
+
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        guard !started else { return }
+        started = true
+        view.backgroundColor = .systemBackground
+        let providers = (extensionContext?.inputItems as? [NSExtensionItem] ?? []).flatMap { $0.attachments ?? [] }
+        guard providers.count == 1, let provider = providers.first,
+              provider.hasItemConformingToTypeIdentifier(UTType.mpeg4Movie.identifier) else {
+            finish("Choose one MP4 video.")
+            return
+        }
+        provider.loadFileRepresentation(forTypeIdentifier: UTType.mpeg4Movie.identifier) { [weak self] url, error in
+            guard let self else { return }
+            do {
+                guard error == nil, let url else { throw ImportError.invalid }
+                let fm = FileManager.default
+                let values = try url.resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey])
+                guard values.isRegularFile == true, let size = values.fileSize, size > 0, size <= self.limit else { throw ImportError.size }
+                guard let container = fm.containerURL(forSecurityApplicationGroupIdentifier: self.group) else { throw ImportError.container }
+                let inbox = container.appendingPathComponent("IncomingVideos", isDirectory: true)
+                try fm.createDirectory(at: inbox, withIntermediateDirectories: true, attributes: [.protectionKey: FileProtectionType.complete])
+                let id = UUID().uuidString
+                let temp = inbox.appendingPathComponent(id + ".partial")
+                let final = inbox.appendingPathComponent(id + ".mp4")
+                defer { try? fm.removeItem(at: temp) }
+                try fm.copyItem(at: url, to: temp)
+                try fm.setAttributes([.protectionKey: FileProtectionType.complete], ofItemAtPath: temp.path)
+                let copied = try temp.resourceValues(forKeys: [.fileSizeKey])
+                guard copied.fileSize == size else { throw ImportError.invalid }
+                try fm.moveItem(at: temp, to: final)
+                self.finish("Video saved to the private import inbox. Upload integration is not available in this prototype.", success: true)
+            } catch ImportError.size {
+                self.finish("Choose a nonempty MP4 video no larger than 50 MB.")
+            } catch {
+                self.finish("Unable to prepare the video. No video was shared to a Circle.")
+            }
+        }
+    }
+
+    private enum ImportError: Error { case invalid, size, container }
+
+    private func finish(_ message: String, success: Bool = false) {
+        DispatchQueue.main.async {
+            let alert = UIAlertController(title: "Share & Learn", message: message, preferredStyle: .alert)
+            alert.addAction(UIAlertAction(title: "Done", style: .default) { _ in
+                if success { self.extensionContext?.completeRequest(returningItems: nil) }
+                else { self.extensionContext?.cancelRequest(withError: NSError(domain: "ShareNLearnImport", code: 1, userInfo: [NSLocalizedDescriptionKey: message])) }
+            })
+            self.present(alert, animated: true)
+        }
+    }
+}
