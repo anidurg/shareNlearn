@@ -1,4 +1,4 @@
-name: iOS signing validation
+name: iOS signed build
 on:
   push:
     branches: [feature/ios-app]
@@ -11,10 +11,25 @@ jobs:
     if: github.ref == 'refs/heads/feature/ios-app'
     environment: ios-signing
     runs-on: macos-15
-    timeout-minutes: 10
+    timeout-minutes: 45
     steps:
-      - name: Validate distribution identity and profiles
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Prepare clean native project
+        run: |
+          npm install --no-audit --no-fund
+          npm run build
+          cd native-ios
+          npm install --no-audit --no-fund
+          node prepare.mjs
+          npx cap add ios
+          npx cap sync ios
+          ruby add-share-extension.rb
+      - name: Validate credentials, archive and export
         shell: bash
+        working-directory: native-ios
         env:
           P12: ${{ secrets.IOS_DISTRIBUTION_P12 }}
           P12_PASSWORD: ${{ secrets.IOS_DISTRIBUTION_PASSWORD }}
@@ -25,7 +40,9 @@ jobs:
           umask 077
           DIR=$(mktemp -d "$RUNNER_TEMP/ios-signing.XXXXXX")
           KC="$DIR/signing.keychain-db"
-          trap 'security delete-keychain "$KC" >/dev/null 2>&1 || true; rm -rf "$DIR"' EXIT
+          PROFILE_DIR="$HOME/Library/MobileDevice/Provisioning Profiles"
+          NEW_PROFILE_DIR="$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"
+          trap 'security delete-keychain "$KC" >/dev/null 2>&1 || true; for u in "${APP_UUID:-}" "${EXT_UUID:-}"; do if test -n "$u"; then rm -f "$PROFILE_DIR/$u.mobileprovision" "$NEW_PROFILE_DIR/$u.mobileprovision"; fi; done; rm -rf "$DIR"' EXIT
           test -n "$P12" && test -n "$P12_PASSWORD" && test -n "$APP_PROFILE" && test -n "$EXT_PROFILE"
           printf '%s' "$P12" | base64 -D > "$DIR/distribution.p12"
           printf '%s' "$APP_PROFILE" | base64 -D > "$DIR/app.mobileprovision"
@@ -69,3 +86,71 @@ jobs:
           echo "Signing completed; verifying signature"
           codesign --verify --strict "$DIR/signing-probe"
           echo "Signing key usability verified"
+          APP_UUID=$(/usr/libexec/PlistBuddy -c 'Print UUID' "$DIR/app.plist")
+          EXT_UUID=$(/usr/libexec/PlistBuddy -c 'Print UUID' "$DIR/extension.plist")
+          mkdir -p "$PROFILE_DIR" "$NEW_PROFILE_DIR"
+          for dest in "$PROFILE_DIR" "$NEW_PROFILE_DIR"; do
+            cp "$DIR/app.mobileprovision" "$dest/$APP_UUID.mobileprovision"
+            cp "$DIR/extension.mobileprovision" "$dest/$EXT_UUID.mobileprovision"
+          done
+          export APP_UUID EXT_UUID IDENTITY
+          ruby <<'RUBY'
+          require 'xcodeproj'
+          p = Xcodeproj::Project.open('ios/App/App.xcodeproj')
+          {'App'=>'APP_UUID','ShareExtension'=>'EXT_UUID'}.each do |name, key|
+            t = p.targets.find { |target| target.name == name } or abort "Missing target"
+            t.build_configurations.each do |config|
+              s = config.build_settings
+              s['CODE_SIGN_STYLE'] = 'Manual'
+              s['DEVELOPMENT_TEAM'] = '3759T276XT'
+              s['CODE_SIGN_IDENTITY'] = 'Apple Distribution'
+              s['CODE_SIGN_IDENTITY[sdk=iphoneos*]'] = 'Apple Distribution'
+              s['PROVISIONING_PROFILE_SPECIFIER'] = ENV.fetch(key)
+              s.delete('PROVISIONING_PROFILE')
+              s['CURRENT_PROJECT_VERSION'] = ENV.fetch('GITHUB_RUN_NUMBER')
+            end
+          end
+          p.save
+          RUBY
+          xcodebuild -version
+          xcodebuild -workspace ios/App/App.xcworkspace -scheme App -configuration Release -destination 'generic/platform=iOS' -archivePath "$DIR/App.xcarchive" archive
+          python3 - "$DIR" <<'PY'
+          import os, pathlib, plistlib, sys
+          p=pathlib.Path(sys.argv[1])
+          options={'method':'app-store-connect','destination':'export','signingStyle':'manual','teamID':'3759T276XT','signingCertificate':os.environ['IDENTITY'],'provisioningProfiles':{'com.sharenlearn.app':os.environ['APP_UUID'],'com.sharenlearn.app.ShareExtension':os.environ['EXT_UUID']},'manageAppVersionAndBuildNumber':False}
+          (p/'ExportOptions.plist').write_bytes(plistlib.dumps(options))
+          PY
+          xcodebuild -exportArchive -archivePath "$DIR/App.xcarchive" -exportPath "$DIR/export" -exportOptionsPlist "$DIR/ExportOptions.plist"
+          mkdir -p signed-output
+          test "$(find "$DIR/export" -maxdepth 1 -name '*.ipa' | wc -l | tr -d ' ')" = 1
+          # ditto preserves executable modes and bundle structure.
+          IPA=$(find "$DIR/export" -maxdepth 1 -name '*.ipa' -print)
+          ditto -x -k "$IPA" "$DIR/verified"
+          APP="$DIR/verified/Payload/App.app"
+          EXT="$APP/PlugIns/ShareExtension.appex"
+          test -d "$EXT"
+          codesign --verify --deep --strict "$APP"
+          codesign --verify --strict "$EXT"
+          for target in "$APP" "$EXT"; do
+            codesign -d --entitlements :- "$target" > "$DIR/entitlements.plist"
+            python3 - "$DIR/entitlements.plist" "$target" <<'PY'
+          import pathlib, plistlib, sys
+          e=plistlib.loads(pathlib.Path(sys.argv[1]).read_bytes())
+          bundle='com.sharenlearn.app'+('.ShareExtension' if sys.argv[2].endswith('.appex') else '')
+          assert e['application-identifier']=='3759T276XT.'+bundle
+          assert e['com.apple.developer.team-identifier']=='3759T276XT'
+          assert 'group.com.sharenlearn.app' in e['com.apple.security.application-groups']
+          assert not e.get('get-task-allow',False)
+          print(bundle+': signed entitlements verified')
+          PY
+          done
+          test -s "$APP/public/native-http.js"
+          test -f "$APP/public/index.html"
+          cp "$IPA" signed-output/ShareAndLearn.ipa
+      - name: Retain signed test IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: sharenlearn-ios-signed-test
+          path: native-ios/signed-output/ShareAndLearn.ipa
+          if-no-files-found: error
+          retention-days: 3
