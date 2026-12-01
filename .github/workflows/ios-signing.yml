@@ -34,6 +34,7 @@ jobs:
           KC_PASSWORD=$(openssl rand -hex 32)
           security create-keychain -p "$KC_PASSWORD" "$KC"
           security unlock-keychain -p "$KC_PASSWORD" "$KC"
+          security list-keychains -d user -s "$KC"
           security import "$DIR/distribution.p12" -k "$KC" -P "$P12_PASSWORD" -T /usr/bin/codesign >/dev/null
           unset P12_PASSWORD
           security set-key-partition-list -S apple-tool:,apple: -s -k "$KC_PASSWORD" "$KC" >/dev/null
@@ -59,9 +60,12 @@ jobs:
               assert identities.intersection(hashlib.sha1(c).hexdigest().upper() for c in p['DeveloperCertificates']), 'Certificate mismatch'
               print(name + ': profile and signing identity validated')
           PY
-          cp /usr/bin/true "$DIR/signing-probe"
-          IDENTITY=$(awk '/[0-9A-F]{40}/ {print $2; exit}' "$DIR/identities.txt")
+          printf 'int main(void) { return 0; }\n' > "$DIR/probe.c"
+          clang "$DIR/probe.c" -o "$DIR/signing-probe"
+          IDENTITY=$(python3 -c 'import re,sys; print(re.search(r"\b[0-9A-F]{40}\b",open(sys.argv[1]).read()).group())' "$DIR/identities.txt")
+          echo "Attempting signing with validated identity"
           test -n "$IDENTITY"
           codesign --force --sign "$IDENTITY" --keychain "$KC" --timestamp=none "$DIR/signing-probe"
+          echo "Signing completed; verifying signature"
           codesign --verify --strict "$DIR/signing-probe"
           echo "Signing key usability verified"
