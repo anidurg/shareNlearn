@@ -1,14 +1,12 @@
-name: iOS TestFlight first upload
+name: iOS TestFlight validation
 on:
-  push:
-    branches: [feature/ios-app]
-    paths: ['.github/workflows/ios-testflight.yml']
+  workflow_dispatch:
 permissions:
   contents: read
   actions: read
 jobs:
   validate:
-    if: github.ref == 'refs/heads/feature/ios-app' && github.event_name == 'push' && github.event.head_commit.message == 'Authorize first TestFlight upload of validated build 46576950587' && github.run_attempt == 1
+    if: github.ref == 'refs/heads/feature/ios-app' && github.event_name == 'workflow_dispatch'
     environment: ios-testflight
     runs-on: macos-15
     timeout-minutes: 20
@@ -25,7 +23,7 @@ jobs:
           run-id: 46576950587
           github-token: ${{ github.token }}
           path: signed
-      - name: Verify package, validate and upload to Apple
+      - name: Verify package and validate with Apple (no upload)
         shell: bash
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
@@ -49,6 +47,4 @@ jobs:
           codesign --verify --deep --strict "$APP"
           export API_PRIVATE_KEYS_DIR="$DIR/keys"
           xcrun altool --validate-app -f signed/ShareAndLearn.ipa -t ios --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
-          echo "Apple validation completed; starting authorized first upload"
-          xcrun altool --upload-app -f signed/ShareAndLearn.ipa -t ios --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
-          echo "Upload accepted; Apple processing may still be pending"
+          echo "Apple validation completed; no upload requested"
