@@ -187,3 +187,5 @@ jobs:
           path: native-ios/signed-output/ShareAndLearn.ipa
           if-no-files-found: error
           retention-days: 3
+
+# Trigger signed test build for native preview scrolling fix (3fb5556).
