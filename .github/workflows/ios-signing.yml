@@ -1,0 +1,67 @@
+name: iOS signing validation
+on:
+  push:
+    branches: [feature/ios-app]
+    paths: ['.github/workflows/ios-signing.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    if: github.ref == 'refs/heads/feature/ios-app'
+    environment: ios-signing
+    runs-on: macos-15
+    timeout-minutes: 10
+    steps:
+      - name: Validate distribution identity and profiles
+        shell: bash
+        env:
+          P12: ${{ secrets.IOS_DISTRIBUTION_P12 }}
+          P12_PASSWORD: ${{ secrets.IOS_DISTRIBUTION_PASSWORD }}
+          APP_PROFILE: ${{ secrets.IOS_APP_PROVISIONING_PROFILE }}
+          EXT_PROFILE: ${{ secrets.IOS_EXTENSION_PROVISIONING_PROFILE }}
+        run: |
+          set -euo pipefail
+          umask 077
+          DIR=$(mktemp -d "$RUNNER_TEMP/ios-signing.XXXXXX")
+          KC="$DIR/signing.keychain-db"
+          trap 'security delete-keychain "$KC" >/dev/null 2>&1 || true; rm -rf "$DIR"' EXIT
+          test -n "$P12" && test -n "$P12_PASSWORD" && test -n "$APP_PROFILE" && test -n "$EXT_PROFILE"
+          printf '%s' "$P12" | base64 -D > "$DIR/distribution.p12"
+          printf '%s' "$APP_PROFILE" | base64 -D > "$DIR/app.mobileprovision"
+          printf '%s' "$EXT_PROFILE" | base64 -D > "$DIR/extension.mobileprovision"
+          unset P12 APP_PROFILE EXT_PROFILE
+          KC_PASSWORD=$(openssl rand -hex 32)
+          security create-keychain -p "$KC_PASSWORD" "$KC"
+          security unlock-keychain -p "$KC_PASSWORD" "$KC"
+          security import "$DIR/distribution.p12" -k "$KC" -P "$P12_PASSWORD" -T /usr/bin/codesign >/dev/null
+          unset P12_PASSWORD
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$KC_PASSWORD" "$KC" >/dev/null
+          security find-identity -v -p codesigning "$KC" > "$DIR/identities.txt"
+          security cms -D -i "$DIR/app.mobileprovision" > "$DIR/app.plist"
+          security cms -D -i "$DIR/extension.mobileprovision" > "$DIR/extension.plist"
+          python3 - "$DIR" <<'PY'
+          import datetime, hashlib, pathlib, plistlib, re, sys
+          root = pathlib.Path(sys.argv[1])
+          identities = set(re.findall(r'\b[0-9A-F]{40}\b', (root/'identities.txt').read_text()))
+          assert len(identities) == 1, 'Expected one valid signing identity'
+          for name, bundle in [('app','com.sharenlearn.app'), ('extension','com.sharenlearn.app.ShareExtension')]:
+              with (root/(name+'.plist')).open('rb') as f:
+                  p = plistlib.load(f)
+              e = p['Entitlements']
+              assert p['TeamIdentifier'] == ['3759T276XT'], 'Wrong team'
+              assert e['com.apple.developer.team-identifier'] == '3759T276XT', 'Wrong entitlement team'
+              assert e['application-identifier'] == '3759T276XT.'+bundle, 'Wrong bundle'
+              assert 'group.com.sharenlearn.app' in e['com.apple.security.application-groups'], 'Missing app group'
+              assert e.get('get-task-allow') is False, 'Not distribution profile'
+              assert 'ProvisionedDevices' not in p and not p.get('ProvisionsAllDevices'), 'Not App Store profile'
+              assert p['ExpirationDate'].replace(tzinfo=datetime.timezone.utc) > datetime.datetime.now(datetime.timezone.utc), 'Expired profile'
+              assert identities.intersection(hashlib.sha1(c).hexdigest().upper() for c in p['DeveloperCertificates']), 'Certificate mismatch'
+              print(name + ': profile and signing identity validated')
+          PY
+          cp /usr/bin/true "$DIR/signing-probe"
+          IDENTITY=$(awk '/[0-9A-F]{40}/ {print $2; exit}' "$DIR/identities.txt")
+          test -n "$IDENTITY"
+          codesign --force --sign "$IDENTITY" --keychain "$KC" --timestamp=none "$DIR/signing-probe"
+          codesign --verify --strict "$DIR/signing-probe"
+          echo "Signing key usability verified"
