@@ -303,6 +303,7 @@ public class SessionPlugin: CAPPlugin, CAPBridgedPlugin {
                 return result
             }
             do {
+                guard let source = try InboxViewController.video(id: id, in: directory) else { throw CocoaError(.fileReadNoSuchFile) }
                 var digest = SHA256()
                 var size = 0
                 try InboxViewController.readVideoChunks(id: id, in: directory) { index, bytes in
@@ -312,12 +313,12 @@ public class SessionPlugin: CAPPlugin, CAPBridgedPlugin {
                     size += bytes.count
                 }
                 let checksum = digest.finalize().map { String(format: "%02x", $0) }.joined()
-                let body = try JSONSerialization.data(withJSONObject: ["circle":circle,"category":category,"folder":folder,"title":title,"note":note,"size":size,"sha256":checksum] as [String: Any])
+                let body = try JSONSerialization.data(withJSONObject: ["circle":circle,"category":category,"folder":folder,"title":title,"note":note,"size":size,"sha256":checksum,"format":source.pathExtension] as [String: Any])
                 let ack = try send("complete", "POST", body, "application/json")
                 guard ack["stored"] as? Bool == true, ack["sha256"] as? String == checksum else { throw CocoaError(.fileReadUnknown) }
                 // Keep the local copy during the private preview milestone.
                 call.resolve(["stored":true])
-            } catch { call.reject("Upload could not be confirmed. Video retained.") }
+            } catch { call.reject("Upload could not be confirmed. Recording retained.") }
         }
     }
 
