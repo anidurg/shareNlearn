@@ -189,3 +189,4 @@ jobs:
           retention-days: 3
 
 # Trigger signed test build for native preview scrolling fix (3fb5556).
+# Trigger signed test build for MP3 sharing (19863fe).
