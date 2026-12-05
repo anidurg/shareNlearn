@@ -1,5 +1,6 @@
 import UIKit
 import UniformTypeIdentifiers
+import AVFoundation
 
 final class ShareViewController: UIViewController {
     private var started = false
@@ -12,12 +13,20 @@ final class ShareViewController: UIViewController {
         started = true
         view.backgroundColor = .systemBackground
         let providers = (extensionContext?.inputItems as? [NSExtensionItem] ?? []).flatMap { $0.attachments ?? [] }
-        guard providers.count == 1, let provider = providers.first,
-              provider.hasItemConformingToTypeIdentifier(UTType.mpeg4Movie.identifier) else {
-            finish("Choose one MP4 video.")
+        guard providers.count == 1, let provider = providers.first else {
+            finish("Choose one MP4 video or MP3 recording.")
             return
         }
-        provider.loadFileRepresentation(forTypeIdentifier: UTType.mpeg4Movie.identifier) { [weak self] url, error in
+        let type: UTType
+        if provider.hasItemConformingToTypeIdentifier(UTType.mpeg4Movie.identifier) {
+            type = .mpeg4Movie
+        } else if provider.hasItemConformingToTypeIdentifier(UTType.mp3.identifier) {
+            type = .mp3
+        } else {
+            finish("Choose one MP4 video or MP3 recording.")
+            return
+        }
+        provider.loadFileRepresentation(forTypeIdentifier: type.identifier) { [weak self] url, error in
             guard let self else { return }
             do {
                 guard error == nil, let url else { throw ImportError.invalid }
@@ -29,18 +38,22 @@ final class ShareViewController: UIViewController {
                 try fm.createDirectory(at: inbox, withIntermediateDirectories: true, attributes: [.protectionKey: FileProtectionType.complete])
                 let id = UUID().uuidString
                 let temp = inbox.appendingPathComponent(id + ".partial")
-                let final = inbox.appendingPathComponent(id + ".mp4")
+                let final = inbox.appendingPathComponent(id + (type == .mp3 ? ".mp3" : ".mp4"))
                 defer { try? fm.removeItem(at: temp) }
                 try fm.copyItem(at: url, to: temp)
                 try fm.setAttributes([.protectionKey: FileProtectionType.complete], ofItemAtPath: temp.path)
                 let copied = try temp.resourceValues(forKeys: [.fileSizeKey])
                 guard copied.fileSize == size else { throw ImportError.invalid }
+                if type == .mp3 {
+                    let player = try AVAudioPlayer(contentsOf: temp, fileTypeHint: UTType.mp3.identifier)
+                    guard player.duration > 0, player.prepareToPlay() else { throw ImportError.invalid }
+                }
                 try fm.moveItem(at: temp, to: final)
-                self.finish("Video saved to the private import inbox. Upload integration is not available in this prototype.", success: true)
+                self.finish(type == .mp3 ? "Audio saved to the private import inbox. Audio upload is not enabled yet." : "Video saved to the private import inbox. Open Share & Learn to add details.", success: true)
             } catch ImportError.size {
-                self.finish("Choose a nonempty MP4 video no larger than 50 MB.")
+                self.finish("Choose a nonempty MP4 or MP3 file no larger than 50 MB.")
             } catch {
-                self.finish("Unable to prepare the video. No video was shared to a Circle.")
+                self.finish("Unable to prepare the recording. Nothing was shared to a Circle.")
             }
         }
     }
