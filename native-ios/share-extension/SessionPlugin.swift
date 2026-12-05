@@ -338,7 +338,7 @@ public class SessionPlugin: CAPPlugin, CAPBridgedPlugin {
                 asset.loadValuesAsynchronously(forKeys: ["playable", "tracks"]) {
                     DispatchQueue.main.async {
                         guard self.requireLocalApp(call) else { return }
-                        guard InboxViewController.isPlayableVideo(asset),
+                        guard (url.pathExtension == "mp3" ? (asset.statusOfValue(forKey: "playable", error: nil) == .loaded && asset.statusOfValue(forKey: "tracks", error: nil) == .loaded && asset.isPlayable && !asset.tracks(withMediaType: .audio).isEmpty) : InboxViewController.isPlayableVideo(asset)),
                               presenter.presentedViewController == nil,
                               presenter.viewIfLoaded?.window != nil else {
                             call.reject("Video cannot be played"); return
@@ -359,7 +359,7 @@ public class SessionPlugin: CAPPlugin, CAPBridgedPlugin {
             let videos: [[String: Any]] = try InboxViewController.pendingVideos().map { url in
                 let values = try url.resourceValues(forKeys: [.fileSizeKey])
                 guard let size = values.fileSize else { throw CocoaError(.fileReadUnknown) }
-                return ["id": url.deletingPathExtension().lastPathComponent, "size": size]
+                return ["id": url.deletingPathExtension().lastPathComponent, "size": size, "format": url.pathExtension]
             }
             call.resolve(["videos": videos])
         } catch { call.reject("Unable to read incoming videos") }
