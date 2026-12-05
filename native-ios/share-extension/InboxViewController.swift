@@ -38,7 +38,7 @@ final class InboxViewController: UIViewController {
     static let chunkBytes = 4 * 1024 * 1024
     static func readVideoChunks(id: String, in directory: URL,
                                 consume: (Int, Data) throws -> Void) throws {
-        guard let url = try video(id: id, in: directory), url.pathExtension == "mp4" else { throw CocoaError(.fileReadNoSuchFile) }
+        guard let url = try video(id: id, in: directory) else { throw CocoaError(.fileReadNoSuchFile) }
         let fd = Darwin.open(url.path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK)
         guard fd >= 0 else { throw CocoaError(.fileReadNoPermission) }
         let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
@@ -51,7 +51,7 @@ final class InboxViewController: UIViewController {
         let asset = AVURLAsset(url: url)
         let ready = DispatchSemaphore(value: 0)
         asset.loadValuesAsynchronously(forKeys: ["playable", "tracks"]) { ready.signal() }
-        guard ready.wait(timeout: .now() + 15) == .success, isPlayableVideo(asset) else {
+        guard ready.wait(timeout: .now() + 15) == .success, (url.pathExtension == "mp3" ? (asset.statusOfValue(forKey: "playable", error: nil) == .loaded && asset.statusOfValue(forKey: "tracks", error: nil) == .loaded && asset.isPlayable && !asset.tracks(withMediaType: .audio).isEmpty) : isPlayableVideo(asset)) else {
             throw CocoaError(.fileReadCorruptFile)
         }
         var remaining = Int(info.st_size)
