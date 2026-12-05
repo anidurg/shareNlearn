@@ -62,9 +62,9 @@ export default async (req: Request, context: Context) => {
   const finalKey=prefix+(format==="mp3"?"audio.mp3":"video");
   const existing=await store.getMetadata(finalKey);
   if(existing){
-    if(existing.metadata?.signature!==hash(JSON.stringify(metadata))) return reply({},409);
+    if(existing.metadata?.signature!==hash(JSON.stringify(metadata))) return reply({code:"already_stored_conflict"},409);
     await Promise.all(Array.from({length:13},(_,i)=>store.delete(prefix+"part-"+i)));
-    return reply({stored:true,sha256:d.sha256});
+    return reply({stored:true,sha256:d.sha256,alreadyStored:true});
   }
   const parts: Uint8Array[]=[];
   for(let i=0;i<Math.ceil(d.size/chunk);i++){
