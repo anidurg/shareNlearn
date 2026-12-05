@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 
 type UploadDetails = {id:string;circle:string;category:string;folder:string;title:string;note:string};
 type NativeAuth = {
-  uploadPreviewVideo(details: UploadDetails): Promise<{stored:boolean}>;
+  uploadPreviewVideo(details: UploadDetails): Promise<{stored:boolean;alreadyStored?:boolean}>;
   signInFromIOS(email: string, password: string): Promise<string>;
   restoreIOSSession(): Promise<boolean>;
   authenticatedIOSRequest(path: string): Promise<Response>;
@@ -42,7 +42,7 @@ async function loadTestCircles(): Promise<Response> {
 }
 
 export function NativeVideoDetails({ video, onCancel, loadCircles = loadTestCircles, upload }: {
-  video: PendingVideo; onCancel: () => void; loadCircles?: () => Promise<Response>; upload?: (details: UploadDetails) => Promise<{stored:boolean}>;
+  video: PendingVideo; onCancel: () => void; loadCircles?: () => Promise<Response>; upload?: (details: UploadDetails) => Promise<{stored:boolean;alreadyStored?:boolean}>;
 }) {
   const [previewCircles, setPreviewCircles] = useState<TestCircle[]>([]);
   const [circleStatus, setCircleStatus] = useState("Loading test circles…");
@@ -101,14 +101,20 @@ export function NativeVideoDetails({ video, onCancel, loadCircles = loadTestCirc
   }, [categoryValid, folderValid, circleStatus]);
   const [uploading, setUploading] = useState(false);
   const [uploaded, setUploaded] = useState(false);
+  const [alreadyStored, setAlreadyStored] = useState(false);
   const [uploadError, setUploadError] = useState("");
   async function share() {
     if (!upload || !complete || uploading || uploaded) return;
     setUploading(true); setUploadError("");
     try {
-      if (!(await upload({id:video.id,circle,category,folder,title:title.trim(),note})).stored) throw new Error();
+      const result = await upload({id:video.id,circle,category,folder,title:title.trim(),note});
+      if (!result.stored) throw new Error();
+      setAlreadyStored(result.alreadyStored === true);
       setUploaded(true);
-    } catch { setUploadError("Upload could not be confirmed. Your recording is retained."); }
+    } catch (error) {
+      const code = (error as {code?: string} | null)?.code;
+      setUploadError(code === "ALREADY_STORED_CONFLICT" ? "This recording is already stored with different details. Nothing was overwritten. Your local copy is retained." : "Upload could not be confirmed. Your recording is retained. Retry with the same details.");
+    }
     finally { setUploading(false); }
   }
   const complete = !!destination && categoryValid && folderValid && title.trim().length > 0;
@@ -144,7 +150,7 @@ export function NativeVideoDetails({ video, onCancel, loadCircles = loadTestCirc
       <textarea value={note} onChange={e => setNote(e.target.value)} rows={4} maxLength={2000} />
     </label>
     </fieldset>
-    <p role="status">{uploaded ? (video.format === "mp3" ? "Audio stored privately in the test environment. Local copy retained." : "Video stored privately in the test environment. Local copy retained.") : uploading ? "Uploading test recording…" : complete ? (upload ? "Details ready. Upload to private test storage." : "Details ready. Upload is not enabled yet.") : "Choose a test circle, category and enter a title."}</p>
+    <p role="status">{uploaded ? (alreadyStored ? "Recording already stored. No duplicate created. Local copy retained." : video.format === "mp3" ? "Audio stored privately in the test environment. Local copy retained." : "Video stored privately in the test environment. Local copy retained.") : uploading ? "Uploading test recording…" : complete ? (upload ? "Details ready. Upload to private test storage." : "Details ready. Upload is not enabled yet.") : "Choose a test circle, category and enter a title."}</p>
     {uploadError && <p role="alert">{uploadError}</p>}
     <button type="button" className="btn btn-primary" disabled={!upload || !complete || uploading || uploaded} onClick={() => void share()}>{video.format === "mp3" ? "Share audio" : "Share video"}</button>
     <button type="button" className="btn" disabled={uploading} onClick={onCancel}>Cancel details</button>
