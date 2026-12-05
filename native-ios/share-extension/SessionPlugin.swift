@@ -274,6 +274,7 @@ public class SessionPlugin: CAPPlugin, CAPBridgedPlugin {
             config.timeoutIntervalForRequest = 45
             let session = URLSession(configuration: config, delegate: NoRedirect(), delegateQueue: nil)
             defer { session.invalidateAndCancel() }
+            enum UploadFailure: Error { case conflict, http(Int) }
             func send(_ action: String, _ method: String, _ body: Data, _ type: String) throws -> [String: Any] {
                 guard let url = URL(string: "https://share-n-learn-ios-test.netlify.app/api/native-video-preview/" + id + "/" + action) else { throw CocoaError(.fileReadUnknown) }
                 var request = URLRequest(url: url)
@@ -283,9 +284,14 @@ public class SessionPlugin: CAPPlugin, CAPBridgedPlugin {
                 let done = DispatchSemaphore(value: 0)
                 var result: [String: Any]?
                 var status = 0
+                var conflict = false
                 let task = session.uploadTask(with: request, from: body) { data, response, error in
                     defer { done.signal() }
                     status = (response as? HTTPURLResponse)?.statusCode ?? 0
+                    if error == nil, status == 409, let data = data,
+                       let payload = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] {
+                        conflict = payload["code"] as? String == "already_stored_conflict"
+                    }
                     if error == nil, (response as? HTTPURLResponse)?.statusCode == 200, let data = data {
                         result = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
                     }
@@ -299,7 +305,8 @@ public class SessionPlugin: CAPPlugin, CAPBridgedPlugin {
                     try? (previous + action + ": HTTP " + String(status) + "\n").write(to: log, atomically: true, encoding: .utf8)
                 }
                 #endif
-                guard let result = result else { throw CocoaError(.fileReadUnknown) }
+                if conflict { throw UploadFailure.conflict }
+                guard let result = result else { throw UploadFailure.http(status) }
                 return result
             }
             do {
@@ -317,7 +324,11 @@ public class SessionPlugin: CAPPlugin, CAPBridgedPlugin {
                 let ack = try send("complete", "POST", body, "application/json")
                 guard ack["stored"] as? Bool == true, ack["sha256"] as? String == checksum else { throw CocoaError(.fileReadUnknown) }
                 // Keep the local copy during the private preview milestone.
-                call.resolve(["stored":true])
+                call.resolve(["stored":true,"alreadyStored":ack["alreadyStored"] as? Bool ?? false])
+            } catch UploadFailure.conflict {
+                call.reject("Recording already stored with different details. Local copy retained.", "ALREADY_STORED_CONFLICT")
+            } catch UploadFailure.http(let status) {
+                call.reject("Upload could not be confirmed. Recording retained.", "UPLOAD_HTTP_" + String(status))
             } catch { call.reject("Upload could not be confirmed. Recording retained.") }
         }
     }
