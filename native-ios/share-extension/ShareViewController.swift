@@ -49,7 +49,7 @@ final class ShareViewController: UIViewController {
                     guard player.duration > 0, player.prepareToPlay() else { throw ImportError.invalid }
                 }
                 try fm.moveItem(at: temp, to: final)
-                self.finish(type == .mp3 ? "Audio saved to the private import inbox. Audio upload is not enabled yet." : "Video saved to the private import inbox. Open Share & Learn to add details.", success: true)
+                self.finish(type == .mp3 ? "Audio saved to the private import inbox. Open Share & Learn to add details." : "Video saved to the private import inbox. Open Share & Learn to add details.", success: true)
             } catch ImportError.size {
                 self.finish("Choose a nonempty MP4 or MP3 file no larger than 50 MB.")
             } catch {
