@@ -20,7 +20,7 @@ final class InboxViewController: UIViewController {
         let fm = FileManager.default
         guard fm.fileExists(atPath: directory.path) else { return [] }
         return try fm.contentsOfDirectory(at: directory, includingPropertiesForKeys: [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey], options: [.skipsHiddenFiles]).filter { url in
-            guard url.pathExtension == "mp4", UUID(uuidString: url.deletingPathExtension().lastPathComponent) != nil,
+            guard ["mp4", "mp3"].contains(url.pathExtension), UUID(uuidString: url.deletingPathExtension().lastPathComponent) != nil,
                   let values = try? url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey]),
                   values.isRegularFile == true, values.isSymbolicLink != true,
                   let size = values.fileSize, size > 0, size <= 50 * 1024 * 1024 else { return false }
@@ -38,7 +38,7 @@ final class InboxViewController: UIViewController {
     static let chunkBytes = 4 * 1024 * 1024
     static func readVideoChunks(id: String, in directory: URL,
                                 consume: (Int, Data) throws -> Void) throws {
-        guard let url = try video(id: id, in: directory) else { throw CocoaError(.fileReadNoSuchFile) }
+        guard let url = try video(id: id, in: directory), url.pathExtension == "mp4" else { throw CocoaError(.fileReadNoSuchFile) }
         let fd = Darwin.open(url.path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK)
         guard fd >= 0 else { throw CocoaError(.fileReadNoPermission) }
         let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
