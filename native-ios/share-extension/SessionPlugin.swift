@@ -344,6 +344,13 @@ public class SessionPlugin: CAPPlugin, CAPBridgedPlugin {
                               presenter.viewIfLoaded?.window != nil else {
                             call.reject("Video cannot be played"); return
                         }
+                        do {
+                            let audioSession = AVAudioSession.sharedInstance()
+                            try audioSession.setCategory(.playback, mode: .default)
+                            try audioSession.setActive(true)
+                        } catch {
+                            call.reject("Unable to activate media playback"); return
+                        }
                         let controller = AVPlayerViewController()
                         controller.player = AVPlayer(playerItem: AVPlayerItem(asset: asset))
                         controller.modalPresentationStyle = .fullScreen
