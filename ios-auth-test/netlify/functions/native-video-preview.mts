@@ -6,6 +6,25 @@ const chunk = 4*1024*1024, limit = 50*1024*1024;
 const headers = {"Cache-Control":"no-store",Vary:"Authorization, Cookie"};
 const reply = (body: unknown,status=200)=>Response.json(body,{status,headers});
 const hash = (data: Uint8Array|string)=>createHash("sha256").update(data).digest("hex");
+// Validate contiguous MPEG Layer III frames; allow ID3v2 and ID3v1 tags.
+function isMP3(b: Buffer): boolean {
+  let p=0, end=b.length, frames=0;
+  if(b.subarray(0,3).toString("ascii")==="ID3"){
+    if(end<10 || ![2,3,4].includes(b[3]) || b.subarray(6,10).some(x=>x>127)) return false;
+    p=10+b[6]*2097152+b[7]*16384+b[8]*128+b[9]+(b[3]===4&&(b[5]&16)?10:0);
+  }
+  if(end>=128 && b.subarray(end-128,end-125).toString("ascii")==="TAG") end-=128;
+  while(p+4<=end){
+    const a=b[p+1], v=(a>>3)&3, layer=(a>>1)&3, rate=b[p+2]>>4, sr=(b[p+2]>>2)&3;
+    if(b[p]!==255||(a&224)!==224||v===1||layer!==1||rate===0||rate===15||sr===3) return false;
+    const kb=(v===3?[0,32,40,48,56,64,80,96,112,128,160,192,224,256,320]:[0,8,16,24,32,40,48,56,64,80,96,112,128,144,160])[rate];
+    const hz=[44100,48000,32000][sr]/(v===3?1:v===2?2:4);
+    const n=Math.floor((v===3?144000:72000)*kb/hz)+((b[p+2]>>1)&1);
+    if(n<4||p+n>end) return false;
+    p+=n; frames++;
+  }
+  return frames>=2 && p===end;
+}
 export default async (req: Request, context: Context) => {
   if(context.site.id !== "b7911757-f272-4744-b704-1294f04e7a63") return reply({},404);
   if(!/^Bearer [^\s]+$/.test(req.headers.get("authorization")??"")) return reply({},401);
@@ -37,8 +56,10 @@ export default async (req: Request, context: Context) => {
   if(!allowed) return reply({},403);
   if(typeof d.title!=="string"||!d.title.trim()||d.title.length>200||typeof d.note!=="string"||d.note.length>2000||
     !Number.isInteger(d.size)||d.size<1||d.size>limit||typeof d.sha256!=="string"||!/^[a-f0-9]{64}$/.test(d.sha256)) return reply({},400);
-  const metadata={circle:d.circle,category:d.category,folder:d.folder,title:d.title,note:d.note,size:d.size,sha256:d.sha256};
-  const finalKey=prefix+"video";
+  const format=d.format===undefined?"mp4":d.format;
+  if(format!=="mp4"&&format!=="mp3") return reply({},400);
+  const metadata={circle:d.circle,category:d.category,folder:d.folder,title:d.title,note:d.note,size:d.size,sha256:d.sha256,...(format==="mp3"?{format}: {})};
+  const finalKey=prefix+(format==="mp3"?"audio.mp3":"video");
   const existing=await store.getMetadata(finalKey);
   if(existing){
     if(existing.metadata?.signature!==hash(JSON.stringify(metadata))) return reply({},409);
@@ -52,9 +73,9 @@ export default async (req: Request, context: Context) => {
     parts.push(new Uint8Array(part));
   }
   const video=Buffer.concat(parts);
-  if(hash(video)!==d.sha256||video.length<12||video.toString("ascii",4,8)!=="ftyp") return reply({},400);
+  if(hash(video)!==d.sha256||(format==="mp3"?!isMP3(video):(video.length<12||video.toString("ascii",4,8)!=="ftyp"))) return reply({},400);
   const signature=hash(JSON.stringify(metadata));
-  const result=await store.set(finalKey,new Blob([video]),{onlyIfNew:true,metadata:{signature}});
+  const result=await store.set(finalKey,new Blob([video]),{onlyIfNew:true,metadata:{signature,format}});
   if(!result.modified && (await store.getMetadata(finalKey))?.metadata?.signature!==signature) return reply({},409);
   await Promise.all(parts.map((_,i)=>store.delete(prefix+"part-"+i)));
   return reply({stored:true,sha256:d.sha256});
