@@ -31,7 +31,7 @@ async function verify(auth: NativeAuth): Promise<boolean> {
   return true;
 }
 
-type PendingVideo = { id: string; size: number };
+type PendingVideo = { id: string; size: number; format?: "mp3" | "mp4" };
 
 type TestCircle = { id: string; name: string };
 type Destination = { categories: TestCircle[]; folders: TestCircle[] };
@@ -167,11 +167,11 @@ function NativeVideoInbox() {
       } }).Capacitor?.Plugins?.NativeSession;
       if (!plugin) throw new Error();
       await plugin.previewPendingVideo({ id });
-    } catch { setPreviewError("Unable to preview this video."); }
+    } catch { setPreviewError("Unable to preview this recording."); }
     finally { setPreviewing(false); }
   }
   const [videos, setVideos] = useState<PendingVideo[]>([]);
-  const [status, setStatus] = useState("Checking incoming videos…");
+  const [status, setStatus] = useState("Checking incoming recordings…");
   useEffect(() => {
     let active = true;
     let generation = 0;
@@ -187,13 +187,13 @@ function NativeVideoInbox() {
         if (active && current === generation) {
           setVideos(result.videos);
           setSelectedId(id => result.videos.some(video => video.id === id) ? id : null);
-          setStatus(result.videos.length ? "" : "No incoming videos.");
+          setStatus(result.videos.length ? "" : "No incoming recordings.");
         }
       } catch {
         if (active && current === generation) {
           setVideos([]);
           setSelectedId(null);
-          setStatus("Incoming videos are unavailable.");
+          setStatus("Incoming recordings are unavailable.");
         }
       }
     }
@@ -209,14 +209,14 @@ function NativeVideoInbox() {
   }, []);
   const selected = videos.find(video => video.id === selectedId);
   return <section aria-label="Incoming videos">
-    <h3>Incoming videos</h3>
+    <h3>Incoming recordings</h3>
     {status && <p>{status}</p>}
     {videos.length > 0 && <ul>{videos.map((video, index) =>
-      <li key={video.id}>Video {index + 1} — {(video.size / (1024 * 1024)).toFixed(2)} MB <button type="button" className="btn" disabled={previewing} onClick={() => void preview(video.id)}>Preview</button> <button type="button" className="btn" disabled={previewing} onClick={() => setSelectedId(video.id)}>Add details</button></li>
+      <li key={video.id}>{video.format === "mp3" ? "Audio (MP3)" : "Video"} {index + 1} — {(video.size / (1024 * 1024)).toFixed(2)} MB <button type="button" className="btn" disabled={previewing} onClick={() => void preview(video.id)}>Preview</button> {video.format === "mp3" ? <span> Audio upload coming next.</span> : <button type="button" className="btn" disabled={previewing} onClick={() => setSelectedId(video.id)}>Add details</button>}</li>
     )}</ul>}
     {selected && <NativeVideoDetails key={selected.id} video={selected} onCancel={() => setSelectedId(null)} upload={async details => (await adapter()).uploadPreviewVideo(details)} />}
     {previewError && <p className="form-error">{previewError}</p>}
-    <p>Use non-sensitive test videos only. Uploads go to private test storage; local copies are retained.</p>
+    <p>Use non-sensitive test recordings only. Uploads go to private test storage; local copies are retained.</p>
   </section>;
 }
 
