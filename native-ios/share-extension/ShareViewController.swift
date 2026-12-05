@@ -13,8 +13,15 @@ final class ShareViewController: UIViewController {
         started = true
         view.backgroundColor = .systemBackground
         let providers = (extensionContext?.inputItems as? [NSExtensionItem] ?? []).flatMap { $0.attachments ?? [] }
-        guard providers.count == 1, let provider = providers.first else {
-            finish("Choose one MP4 video or MP3 recording.")
+        // Ignore only clearly textual ancillary providers, not ambiguous file attachments.
+        let candidates = providers.filter { provider in
+            let types = provider.registeredTypeIdentifiers.compactMap { UTType($0) }
+            return types.isEmpty || !types.allSatisfy { $0.conforms(to: .text) && !$0.conforms(to: .fileURL) }
+        }
+        let diagnostic = "Attachments: \(providers.count); candidates: \(candidates.count). Types: " +
+            providers.prefix(8).map { $0.registeredTypeIdentifiers.prefix(8).joined(separator: ", ") }.joined(separator: " | ")
+        guard candidates.count == 1, let provider = candidates.first else {
+            finish("Choose one MP4 video or MP3 recording.\n" + diagnostic)
             return
         }
         let identifier: String
@@ -32,7 +39,7 @@ final class ShareViewController: UIViewController {
             identifier = candidate
             declaredType = nil
         } else {
-            finish("Unsupported recording attachment. Try saving to Files first.")
+            finish("Unsupported recording attachment. Try saving to Files first.\n" + diagnostic)
             return
         }
         provider.loadFileRepresentation(forTypeIdentifier: identifier) { [weak self] url, error in
@@ -74,7 +81,7 @@ final class ShareViewController: UIViewController {
             } catch ImportError.size {
                 self.finish("Choose a nonempty MP4 or MP3 file no larger than 50 MB.")
             } catch {
-                self.finish("Unable to prepare the recording. Nothing was shared to a Circle.")
+                self.finish("Unable to prepare the recording. Nothing was shared to a Circle.\n" + diagnostic)
             }
         }
     }
