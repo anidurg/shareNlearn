@@ -17,19 +17,35 @@ final class ShareViewController: UIViewController {
             finish("Choose one MP4 video or MP3 recording.")
             return
         }
-        let type: UTType
+        let identifier: String
+        let declaredType: UTType?
         if provider.hasItemConformingToTypeIdentifier(UTType.mpeg4Movie.identifier) {
-            type = .mpeg4Movie
+            identifier = UTType.mpeg4Movie.identifier
+            declaredType = .mpeg4Movie
         } else if provider.hasItemConformingToTypeIdentifier(UTType.mp3.identifier) {
-            type = .mp3
+            identifier = UTType.mp3.identifier
+            declaredType = .mp3
+        } else if let candidate = provider.registeredTypeIdentifiers.first(where: {
+            guard let t = UTType($0) else { return false }
+            return t.conforms(to: .audio) || t.conforms(to: .movie) || t.conforms(to: .data) || t.conforms(to: .fileURL)
+        }) {
+            identifier = candidate
+            declaredType = nil
         } else {
-            finish("Choose one MP4 video or MP3 recording.")
+            finish("Unsupported recording attachment. Try saving to Files first.")
             return
         }
-        provider.loadFileRepresentation(forTypeIdentifier: type.identifier) { [weak self] url, error in
+        provider.loadFileRepresentation(forTypeIdentifier: identifier) { [weak self] url, error in
             guard let self else { return }
             do {
                 guard error == nil, let url else { throw ImportError.invalid }
+                let ext = url.pathExtension.lowercased()
+                let suggestedExt = (provider.suggestedName ?? "") as NSString
+                let type: UTType
+                if let declaredType { type = declaredType }
+                else if ext == "mp3" || suggestedExt.pathExtension.lowercased() == "mp3" { type = .mp3 }
+                else if ext == "mp4" || suggestedExt.pathExtension.lowercased() == "mp4" { type = .mpeg4Movie }
+                else { throw ImportError.invalid }
                 let fm = FileManager.default
                 let values = try url.resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey])
                 guard values.isRegularFile == true, let size = values.fileSize, size > 0, size <= self.limit else { throw ImportError.size }
@@ -47,6 +63,11 @@ final class ShareViewController: UIViewController {
                 if type == .mp3 {
                     let player = try AVAudioPlayer(contentsOf: temp, fileTypeHint: UTType.mp3.identifier)
                     guard player.duration > 0, player.prepareToPlay() else { throw ImportError.invalid }
+                } else {
+                    let handle = try FileHandle(forReadingFrom: temp)
+                    defer { handle.closeFile() }
+                    let header = try handle.read(upToCount: 12) ?? Data()
+                    guard header.count >= 12, String(data: header.subdata(in: 4..<8), encoding: .ascii) == "ftyp" else { throw ImportError.invalid }
                 }
                 try fm.moveItem(at: temp, to: final)
                 self.finish(type == .mp3 ? "Audio saved to the private import inbox. Open Share & Learn to add details." : "Video saved to the private import inbox. Open Share & Learn to add details.", success: true)
