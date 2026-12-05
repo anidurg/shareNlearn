@@ -192,3 +192,5 @@ jobs:
 # Trigger signed test build for MP3 sharing (19863fe).
 
 # Trigger signed Build 8 for IOS-001, IOS-002 and IOS-003 (4decc19).
+
+# Build 9: WhatsApp attachment diagnostics internal testing.
