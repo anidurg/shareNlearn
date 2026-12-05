@@ -108,13 +108,13 @@ export function NativeVideoDetails({ video, onCancel, loadCircles = loadTestCirc
     try {
       if (!(await upload({id:video.id,circle,category,folder,title:title.trim(),note})).stored) throw new Error();
       setUploaded(true);
-    } catch { setUploadError("Upload could not be confirmed. Your video is retained."); }
+    } catch { setUploadError("Upload could not be confirmed. Your recording is retained."); }
     finally { setUploading(false); }
   }
   const complete = !!destination && categoryValid && folderValid && title.trim().length > 0;
   return <section aria-label="Video details">
     <h3>Keep this in a circle</h3>
-    <p>{(video.size / (1024 * 1024)).toFixed(2)} MB · MP4</p>
+    <p>{(video.size / (1024 * 1024)).toFixed(2)} MB · {video.format === "mp3" ? "MP3" : "MP4"}</p>
     <p className="field-hint">Development preview: server-filtered synthetic memberships only.</p>
     <fieldset disabled={uploading || uploaded}>
     <label className="field"><span>Circle</span>
@@ -126,11 +126,11 @@ export function NativeVideoDetails({ video, onCancel, loadCircles = loadTestCirc
     {circleStatus && <p role="status">{circleStatus}</p>}
     <label className="field"><span>Category</span>
       <select disabled={!destination?.categories.length} value={categoryValid ? category : ""} onChange={e => setCategory(e.target.value)}>
-        <option value="">Select a video category</option>
+        <option value="">Select a category</option>
         {destination?.categories.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}
       </select>
     </label>
-    {destination && !destination.categories.length && <p>No video categories available.</p>}
+    {destination && !destination.categories.length && <p>No categories available.</p>}
     <label className="field"><span>Folder (optional)</span>
       <select disabled={!destination} value={folderValid ? folder : ""} onChange={e => setFolder(e.target.value)}>
         <option value="">Top of circle</option>
@@ -144,11 +144,11 @@ export function NativeVideoDetails({ video, onCancel, loadCircles = loadTestCirc
       <textarea value={note} onChange={e => setNote(e.target.value)} rows={4} maxLength={2000} />
     </label>
     </fieldset>
-    <p role="status">{uploaded ? "Video stored privately in the test environment. Local copy retained." : uploading ? "Uploading test video…" : complete ? (upload ? "Details ready. Upload to private test storage." : "Details ready. Upload is not enabled yet.") : "Choose a test circle, video category and enter a title."}</p>
+    <p role="status">{uploaded ? (video.format === "mp3" ? "Audio stored privately in the test environment. Local copy retained." : "Video stored privately in the test environment. Local copy retained.") : uploading ? "Uploading test recording…" : complete ? (upload ? "Details ready. Upload to private test storage." : "Details ready. Upload is not enabled yet.") : "Choose a test circle, category and enter a title."}</p>
     {uploadError && <p role="alert">{uploadError}</p>}
-    <button type="button" className="btn btn-primary" disabled={!upload || !complete || uploading || uploaded} onClick={() => void share()}>Share video</button>
+    <button type="button" className="btn btn-primary" disabled={!upload || !complete || uploading || uploaded} onClick={() => void share()}>{video.format === "mp3" ? "Share audio" : "Share video"}</button>
     <button type="button" className="btn" disabled={uploading} onClick={onCancel}>Cancel details</button>
-    <p className="field-hint">Details are temporary. Canceling leaves the video on this device.</p>
+    <p className="field-hint">Details are temporary. Canceling leaves the recording on this device.</p>
   </section>;
 }
 
@@ -212,7 +212,7 @@ function NativeVideoInbox() {
     <h3>Incoming recordings</h3>
     {status && <p>{status}</p>}
     {videos.length > 0 && <ul>{videos.map((video, index) =>
-      <li key={video.id}>{video.format === "mp3" ? "Audio (MP3)" : "Video"} {index + 1} — {(video.size / (1024 * 1024)).toFixed(2)} MB <button type="button" className="btn" disabled={previewing} onClick={() => void preview(video.id)}>Preview</button> {video.format === "mp3" ? <span> Audio upload coming next.</span> : <button type="button" className="btn" disabled={previewing} onClick={() => setSelectedId(video.id)}>Add details</button>}</li>
+      <li key={video.id}>{video.format === "mp3" ? "Audio (MP3)" : "Video"} {index + 1} — {(video.size / (1024 * 1024)).toFixed(2)} MB <button type="button" className="btn" disabled={previewing} onClick={() => void preview(video.id)}>Preview</button> <button type="button" className="btn" disabled={previewing} onClick={() => setSelectedId(video.id)}>Add details</button></li>
     )}</ul>}
     {selected && <NativeVideoDetails key={selected.id} video={selected} onCancel={() => setSelectedId(null)} upload={async details => (await adapter()).uploadPreviewVideo(details)} />}
     {previewError && <p className="form-error">{previewError}</p>}
