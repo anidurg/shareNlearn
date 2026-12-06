@@ -79,7 +79,7 @@ export default async (req: Request, context: Context) => {
     }
     return reply({index:Number(action),bytes:bytes.byteLength});
   }
-  if(req.method!=="POST"||action!=="complete") return reply({},400);
+  if(req.method!=="POST"||!["complete","status"].includes(action)) return reply({},400);
   const raw=await req.text();
   if(raw.length>12000) return reply({},413);
   let d; try{d=JSON.parse(raw)}catch{return reply({},400)}
@@ -93,12 +93,15 @@ export default async (req: Request, context: Context) => {
   if(format!=="mp4"&&format!=="mp3"&&format!=="m4a"&&format!=="pdf") return reply({},400);
   const metadata={circle:d.circle,category:d.category,folder:d.folder,title:d.title,note:d.note,size:d.size,sha256:d.sha256,...(format!=="mp4"?{format}: {})};
   const finalKey=prefix+(format==="mp3"?"audio.mp3":format==="m4a"?"audio.m4a":format==="pdf"?"document.pdf":"video");
+  const signature=hash(JSON.stringify(metadata));
   const existing=await store.getMetadata(finalKey);
   if(existing){
-    if(existing.metadata?.signature!==hash(JSON.stringify(metadata))) return reply({code:"already_stored_conflict"},409);
+    if(typeof existing.metadata?.signature!=="string") return reply({code:"stored_metadata_unavailable"},409);
+    if(existing.metadata.signature!==signature) return reply({code:"already_stored_conflict"},409);
     await Promise.all(Array.from({length:13},(_,i)=>store.delete(prefix+"part-"+i)));
     return reply({stored:true,sha256:d.sha256,alreadyStored:true});
   }
+  if(action==="status") return reply({stored:false});
   const parts: Uint8Array[]=[];
   for(let i=0;i<Math.ceil(d.size/chunk);i++){
     const part=await store.get(prefix+"part-"+i,{type:"arrayBuffer"});
@@ -107,10 +110,13 @@ export default async (req: Request, context: Context) => {
   }
   const video=Buffer.concat(parts);
   if(hash(video)!==d.sha256||(format==="mp3"?!isMP3(video):format==="m4a"?!isM4A(video):format==="pdf"?!isPDF(video):(video.length<12||video.toString("ascii",4,8)!=="ftyp"))) return reply({},400);
-  const signature=hash(JSON.stringify(metadata));
   const result=await store.set(finalKey,new Blob([video]),{onlyIfNew:true,metadata:{signature,format}});
-  if(!result.modified && (await store.getMetadata(finalKey))?.metadata?.signature!==signature) return reply({},409);
+  if(!result.modified){
+    const saved=await store.getMetadata(finalKey);
+    if(typeof saved?.metadata?.signature!=="string") return reply({code:"stored_metadata_unavailable"},409);
+    if(saved.metadata.signature!==signature) return reply({code:"already_stored_conflict"},409);
+  }
   await Promise.all(parts.map((_,i)=>store.delete(prefix+"part-"+i)));
-  return reply({stored:true,sha256:d.sha256});
+  return reply({stored:true,sha256:d.sha256,alreadyStored:!result.modified});
 };
 export const config: Config={path:"/api/native-video-preview/:id/:action",method:["PUT","POST"],rateLimit:{action:"rate_limit",aggregateBy:"ip",windowSize:60,windowLimit:60}};
