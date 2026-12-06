@@ -275,7 +275,7 @@ public class SessionPlugin: CAPPlugin, CAPBridgedPlugin {
             config.timeoutIntervalForRequest = 45
             let session = URLSession(configuration: config, delegate: NoRedirect(), delegateQueue: nil)
             defer { session.invalidateAndCancel() }
-            enum UploadFailure: Error { case conflict, http(Int) }
+            enum UploadFailure: Error { case conflict, metadataUnavailable, http(Int) }
             func send(_ action: String, _ method: String, _ body: Data, _ type: String) throws -> [String: Any] {
                 guard let url = URL(string: "https://share-n-learn-ios-test.netlify.app/api/native-video-preview/" + id + "/" + action) else { throw CocoaError(.fileReadUnknown) }
                 var request = URLRequest(url: url)
@@ -286,12 +286,14 @@ public class SessionPlugin: CAPPlugin, CAPBridgedPlugin {
                 var result: [String: Any]?
                 var status = 0
                 var conflict = false
+                var metadataUnavailable = false
                 let task = session.uploadTask(with: request, from: body) { data, response, error in
                     defer { done.signal() }
                     status = (response as? HTTPURLResponse)?.statusCode ?? 0
                     if error == nil, status == 409, let data = data,
                        let payload = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] {
                         conflict = payload["code"] as? String == "already_stored_conflict"
+                        metadataUnavailable = payload["code"] as? String == "stored_metadata_unavailable"
                     }
                     if error == nil, (response as? HTTPURLResponse)?.statusCode == 200, let data = data {
                         result = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
@@ -307,6 +309,7 @@ public class SessionPlugin: CAPPlugin, CAPBridgedPlugin {
                 }
                 #endif
                 if conflict { throw UploadFailure.conflict }
+                if metadataUnavailable { throw UploadFailure.metadataUnavailable }
                 guard let result = result else { throw UploadFailure.http(status) }
                 return result
             }
@@ -315,19 +318,34 @@ public class SessionPlugin: CAPPlugin, CAPBridgedPlugin {
                 var digest = SHA256()
                 var size = 0
                 try InboxViewController.readVideoChunks(id: id, in: directory) { index, bytes in
-                    let ack = try send(String(index), "PUT", bytes, "application/octet-stream")
-                    guard ack["index"] as? Int == index, ack["bytes"] as? Int == bytes.count else { throw CocoaError(.fileReadUnknown) }
                     digest.update(data: bytes)
                     size += bytes.count
                 }
                 let checksum = digest.finalize().map { String(format: "%02x", $0) }.joined()
                 let body = try JSONSerialization.data(withJSONObject: ["circle":circle,"category":category,"folder":folder,"title":title,"note":note,"size":size,"sha256":checksum,"format":source.pathExtension] as [String: Any])
+                let status = try send("status", "POST", body, "application/json")
+                guard let stored = status["stored"] as? Bool else { throw CocoaError(.fileReadUnknown) }
+                if stored {
+                    guard status["sha256"] as? String == checksum else { throw CocoaError(.fileReadUnknown) }
+                    call.resolve(["stored":true,"alreadyStored":true]); return
+                }
+                var uploadDigest = SHA256()
+                var uploadSize = 0
+                try InboxViewController.readVideoChunks(id: id, in: directory) { index, bytes in
+                    let ack = try send(String(index), "PUT", bytes, "application/octet-stream")
+                    guard ack["index"] as? Int == index, ack["bytes"] as? Int == bytes.count else { throw CocoaError(.fileReadUnknown) }
+                    uploadDigest.update(data: bytes)
+                    uploadSize += bytes.count
+                }
+                guard uploadSize == size, uploadDigest.finalize().map({ String(format: "%02x", $0) }).joined() == checksum else { throw CocoaError(.fileReadUnknown) }
                 let ack = try send("complete", "POST", body, "application/json")
                 guard ack["stored"] as? Bool == true, ack["sha256"] as? String == checksum else { throw CocoaError(.fileReadUnknown) }
                 // Keep the local copy during the private preview milestone.
                 call.resolve(["stored":true,"alreadyStored":ack["alreadyStored"] as? Bool ?? false])
             } catch UploadFailure.conflict {
                 call.reject("Recording already stored with different details. Local copy retained.", "ALREADY_STORED_CONFLICT")
+            } catch UploadFailure.metadataUnavailable {
+                call.reject("Stored details could not be verified. Local copy retained.", "STORED_METADATA_UNAVAILABLE")
             } catch UploadFailure.http(let status) {
                 call.reject("Upload could not be confirmed. Recording retained.", "UPLOAD_HTTP_" + String(status))
             } catch { call.reject("Upload could not be confirmed. Recording retained.") }
