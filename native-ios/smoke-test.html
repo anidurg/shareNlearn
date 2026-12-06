@@ -1,0 +1,81 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Native smoke test</title></head>
+<body><p id="status">Running native smoke test</p>
+<script type="module">
+import { requestFromIOS } from "./native-http.js";
+const bridge = window.Capacitor;
+const plugin = bridge?.Plugins?.NativeSession;
+let stage = "bridge";
+try {
+  if (!plugin || !bridge.isNativePlatform()) throw new Error("Bridge missing");
+  stage = "initial clear";
+  await plugin.clear();
+  const dummy = "simulator-test-only";
+  stage = "save";
+  await plugin.save({refreshToken: dummy});
+  stage = "load";
+  const stored = await plugin.load();
+  if (stored?.hasSession !== true || stored.refreshToken !== dummy) throw new Error("Keychain mismatch");
+  stage = "delete";
+  await plugin.clear();
+  stage = "verify deletion";
+  const deleted = await plugin.load();
+  if (deleted?.hasSession !== false || deleted.refreshToken !== undefined) throw new Error("Keychain not cleared");
+  stage = "HTTP request";
+  const response = await requestFromIOS("/api/native-auth-probe", "invalid.authentication.token");
+  stage = "HTTP status";
+  if (response.status !== 200) throw new Error("Unexpected HTTP status");
+  stage = "HTTP response";
+  if ((await response.json()).authenticated !== false) throw new Error("Unexpected probe result");
+  stage = "security rejection";
+  const { nativeApiRequest } = await import("./security-test-api.js");
+  let calls = 0;
+  const mock = { request: async () => { calls++; return {status:302,data:"",headers:{}}; } };
+  const origin = "https://share-n-learn-ios-test.netlify.app";
+  const path = "/api/native-auth-probe";
+  const rejects = async (fn) => {
+    let rejected = false;
+    try { await fn(); } catch { rejected = true; }
+    if (!rejected) throw new Error();
+  };
+  for (const [host, route, token, init] of [
+    ["https://example.invalid",path,dummy,{}],
+    ["https://share-n-learn.netlify.app",path,dummy,{}],
+    [origin,"//example.invalid/api/native-auth-probe",dummy,{}],
+    [origin,"/api/../api/native-auth-probe",dummy,{}],
+    [origin,path+"?extra=1",dummy,{}],
+    [origin,"/api/other",dummy,{}],
+    [origin,path,dummy,{method:"POST"}],
+    [origin,path,dummy,{body:"dummy"}],
+    [origin,path,dummy,{headers:{Cookie:"dummy"}}],
+    [origin,path,dummy,{headers:{Authorization:"dummy"}}],
+    [origin,path,dummy,{headers:{"X-Extra":"dummy"}}],
+    [origin,path,"",{}],
+    [origin,path,"invalid token",{}]
+  ]) await rejects(() => nativeApiRequest(mock,host,route,token,init));
+  if (calls !== 0) throw new Error();
+  await rejects(() => nativeApiRequest(mock,origin,path,dummy));
+  if (calls !== 1) throw new Error();
+  stage = "circle rejection";
+  const circlePath = "/api/native-test-circles";
+  const denied = await requestFromIOS(circlePath, "invalid.authentication.token");
+  if (denied.status !== 401 || (await denied.json()).circles !== undefined) throw new Error();
+  const before = calls;
+  for (const [host, route, init] of [
+    ["https://share-n-learn.netlify.app", circlePath, {}],
+    [origin, circlePath + "?circle=test-restricted", {}],
+    [origin, circlePath, {method:"POST"}],
+    [origin, circlePath, {method:"DELETE"}]
+  ]) await rejects(() => nativeApiRequest(mock,host,route,dummy,init));
+  if (calls !== before) throw new Error();
+  stage = "video inbox";
+  if ((await plugin.testVideoInbox()).passed !== true) throw new Error();
+  stage = "reporting";
+  await plugin.reportSmokeTest({result:"PASS"});
+  document.getElementById("status").textContent = "PASS";
+} catch {
+  try { await plugin?.clear(); } catch {}
+  await plugin?.reportSmokeTest({result:"FAIL: " + stage});
+  document.getElementById("status").textContent = "FAIL";
+}
+</script></body></html>
