@@ -1,6 +1,26 @@
 import { useEffect, useState, type FormEvent } from "react";
 
 type UploadDetails = {id:string;circle:string;category:string;folder:string;title:string;note:string};
+// Private native WebView storage, scoped to the current login lifecycle.
+const detailsPrefix = "native-upload-details-v1:";
+function readSubmitted(id: string): UploadDetails | undefined {
+  if (!isNativeIOS()) return;
+  try {
+    const value = JSON.parse(localStorage.getItem(detailsPrefix + id) ?? "null");
+    if (value?.id === id && ["circle","category","folder","title","note"].every(key => typeof value[key] === "string")) return value;
+  } catch { /* Invalid or unavailable local storage. */ }
+}
+function rememberSubmitted(details: UploadDetails) {
+  if (!isNativeIOS()) return;
+  localStorage.setItem(detailsPrefix + details.id, JSON.stringify(details));
+}
+function clearSubmitted() {
+  if (!isNativeIOS()) return;
+  for (let i = localStorage.length - 1; i >= 0; i--) {
+    const key = localStorage.key(i);
+    if (key?.startsWith(detailsPrefix)) localStorage.removeItem(key);
+  }
+}
 type NativeAuth = {
   uploadPreviewVideo(details: UploadDetails): Promise<{stored:boolean;alreadyStored?:boolean}>;
   signInFromIOS(email: string, password: string): Promise<string>;
@@ -109,9 +129,11 @@ export function NativeVideoDetails({ video, onCancel, loadCircles = loadTestCirc
     setUploading(true); setUploadError("");
     try {
       const details = {id:video.id,circle,category,folder,title:title.trim(),note};
-      onSubmitted?.(details);
+      // Preserve the first attempted details until a successful acknowledgement.
+      if (!submitted) onSubmitted?.(details);
       const result = await upload(details);
       if (!result.stored) throw new Error();
+      onSubmitted?.(details);
       setAlreadyStored(result.alreadyStored === true);
       setUploaded(true);
     } catch (error) {
@@ -157,7 +179,7 @@ export function NativeVideoDetails({ video, onCancel, loadCircles = loadTestCirc
     {uploadError && <p role="alert">{uploadError}</p>}
     <button type="button" className="btn btn-primary" disabled={!upload || !complete || uploading || uploaded} onClick={() => void share()}>{video.format === "pdf" ? "Share PDF" : (video.format === "mp3" || video.format === "m4a") ? "Share audio" : "Share video"}</button>
     <button type="button" className="btn" disabled={uploading} onClick={onCancel}>Cancel details</button>
-    <p className="field-hint">Submitted details are remembered while this inbox is open. Your local file is retained.</p>
+    <p className="field-hint">Submitted details are saved on this device until you sign out. Your local file is retained.</p>
   </section>;
 }
 
@@ -224,7 +246,7 @@ function NativeVideoInbox() {
     {videos.length > 0 && <ul>{videos.map((video, index) =>
       <li key={video.id}>{video.format === "pdf" ? "PDF document" : video.format === "m4a" ? "Audio (M4A)" : video.format === "mp3" ? "Audio (MP3)" : "Video"} {index + 1} — {(video.size / (1024 * 1024)).toFixed(2)} MB <button type="button" className="btn" disabled={previewing} onClick={() => void preview(video.id)}>Preview</button> <button type="button" className="btn" disabled={previewing} onClick={() => setSelectedId(video.id)}>Add details</button></li>
     )}</ul>}
-    {selected && <NativeVideoDetails key={selected.id} video={selected} submitted={submittedDetails[selected.id]} onSubmitted={details => setSubmittedDetails(old => ({...old,[details.id]:details}))} onCancel={() => setSelectedId(null)} upload={async details => (await adapter()).uploadPreviewVideo(details)} />}
+    {selected && <NativeVideoDetails key={selected.id} video={selected} submitted={submittedDetails[selected.id] ?? readSubmitted(selected.id)} onSubmitted={details => { rememberSubmitted(details); setSubmittedDetails(old => ({...old,[details.id]:details})); }} onCancel={() => setSelectedId(null)} upload={async details => (await adapter()).uploadPreviewVideo(details)} />}
     {previewError && <p className="form-error">{previewError}</p>}
     <p>Use non-sensitive test recordings only. Uploads go to private test storage; local copies are retained.</p>
   </section>;
@@ -240,7 +262,7 @@ export function NativeAuthCheckpoint() {
   useEffect(() => {
     let active = true;
     adapter().then(verify).then(value => {
-      if (active) setSignedIn(value);
+      if (active) { if (!value) clearSubmitted(); setSignedIn(value); }
     }).catch(() => {
       if (active) setError("Unable to restore session. Please try again.");
     }).finally(() => { if (active) setReady(true); });
@@ -253,6 +275,7 @@ export function NativeAuthCheckpoint() {
     setError("");
     try {
       const auth = await adapter();
+      clearSubmitted();
       await auth.signInFromIOS(email, password);
       setSignedIn(true);
     } catch {
@@ -267,6 +290,7 @@ export function NativeAuthCheckpoint() {
     setBusy(true);
     setError("");
     try {
+      clearSubmitted();
       const confirmed = await (await adapter()).logoutFromIOS();
       setSignedIn(false);
       if (!confirmed) setError("Signed out on this device; server logout could not be confirmed.");
