@@ -1,5 +1,6 @@
 import UIKit
 import AVFoundation
+import PDFKit
 import Darwin
 
 // Local-only prototype: never exposes the App Group to a remote web page.
@@ -20,7 +21,7 @@ final class InboxViewController: UIViewController {
         let fm = FileManager.default
         guard fm.fileExists(atPath: directory.path) else { return [] }
         return try fm.contentsOfDirectory(at: directory, includingPropertiesForKeys: [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey], options: [.skipsHiddenFiles]).filter { url in
-            guard ["mp4", "mp3"].contains(url.pathExtension), UUID(uuidString: url.deletingPathExtension().lastPathComponent) != nil,
+            guard ["mp4", "mp3", "m4a", "pdf"].contains(url.pathExtension), UUID(uuidString: url.deletingPathExtension().lastPathComponent) != nil,
                   let values = try? url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey]),
                   values.isRegularFile == true, values.isSymbolicLink != true,
                   let size = values.fileSize, size > 0, size <= 50 * 1024 * 1024 else { return false }
@@ -48,11 +49,15 @@ final class InboxViewController: UIViewController {
               info.st_size > 0, info.st_size <= 50 * 1024 * 1024 else {
             throw CocoaError(.fileReadCorruptFile)
         }
-        let asset = AVURLAsset(url: url)
-        let ready = DispatchSemaphore(value: 0)
-        asset.loadValuesAsynchronously(forKeys: ["playable", "tracks"]) { ready.signal() }
-        guard ready.wait(timeout: .now() + 15) == .success, (url.pathExtension == "mp3" ? (asset.statusOfValue(forKey: "playable", error: nil) == .loaded && asset.statusOfValue(forKey: "tracks", error: nil) == .loaded && asset.isPlayable && !asset.tracks(withMediaType: .audio).isEmpty) : isPlayableVideo(asset)) else {
-            throw CocoaError(.fileReadCorruptFile)
+        if url.pathExtension == "pdf" {
+            guard let document = PDFDocument(url: url), !document.isLocked, document.pageCount > 0 else { throw CocoaError(.fileReadCorruptFile) }
+        } else {
+            let asset = AVURLAsset(url: url)
+            let ready = DispatchSemaphore(value: 0)
+            asset.loadValuesAsynchronously(forKeys: ["playable", "tracks"]) { ready.signal() }
+            guard ready.wait(timeout: .now() + 15) == .success, (["mp3", "m4a"].contains(url.pathExtension) ? (asset.statusOfValue(forKey: "playable", error: nil) == .loaded && asset.statusOfValue(forKey: "tracks", error: nil) == .loaded && asset.isPlayable && !asset.tracks(withMediaType: .audio).isEmpty) : isPlayableVideo(asset)) else {
+                throw CocoaError(.fileReadCorruptFile)
+            }
         }
         var remaining = Int(info.st_size)
         var index = 0
