@@ -31,7 +31,7 @@ async function verify(auth: NativeAuth): Promise<boolean> {
   return true;
 }
 
-type PendingVideo = { id: string; size: number; format?: "mp3" | "mp4" };
+type PendingVideo = { id: string; size: number; format?: "mp3" | "mp4" | "m4a" | "pdf" };
 
 type TestCircle = { id: string; name: string };
 type Destination = { categories: TestCircle[]; folders: TestCircle[] };
@@ -120,7 +120,7 @@ export function NativeVideoDetails({ video, onCancel, loadCircles = loadTestCirc
   const complete = !!destination && categoryValid && folderValid && title.trim().length > 0;
   return <section aria-label="Video details">
     <h3>Keep this in a circle</h3>
-    <p>{(video.size / (1024 * 1024)).toFixed(2)} MB · {video.format === "mp3" ? "MP3" : "MP4"}</p>
+    <p>{(video.size / (1024 * 1024)).toFixed(2)} MB · {(video.format ?? "mp4").toUpperCase()}</p>
     <p className="field-hint">Development preview: server-filtered synthetic memberships only.</p>
     <fieldset disabled={uploading || uploaded}>
     <label className="field"><span>Circle</span>
@@ -150,9 +150,9 @@ export function NativeVideoDetails({ video, onCancel, loadCircles = loadTestCirc
       <textarea value={note} onChange={e => setNote(e.target.value)} rows={4} maxLength={2000} />
     </label>
     </fieldset>
-    <p role="status">{uploaded ? (alreadyStored ? "Recording already stored. No duplicate created. Local copy retained." : video.format === "mp3" ? "Audio stored privately in the test environment. Local copy retained." : "Video stored privately in the test environment. Local copy retained.") : uploading ? "Uploading test recording…" : complete ? (upload ? "Details ready. Upload to private test storage." : "Details ready. Upload is not enabled yet.") : "Choose a test circle, category and enter a title."}</p>
+    <p role="status">{uploaded ? (alreadyStored ? "Recording already stored. No duplicate created. Local copy retained." : video.format === "pdf" ? "PDF stored privately in the test environment. Local copy retained." : (video.format === "mp3" || video.format === "m4a") ? "Audio stored privately in the test environment. Local copy retained." : "Video stored privately in the test environment. Local copy retained.") : uploading ? "Uploading test recording…" : complete ? (upload ? "Details ready. Upload to private test storage." : "Details ready. Upload is not enabled yet.") : "Choose a test circle, category and enter a title."}</p>
     {uploadError && <p role="alert">{uploadError}</p>}
-    <button type="button" className="btn btn-primary" disabled={!upload || !complete || uploading || uploaded} onClick={() => void share()}>{video.format === "mp3" ? "Share audio" : "Share video"}</button>
+    <button type="button" className="btn btn-primary" disabled={!upload || !complete || uploading || uploaded} onClick={() => void share()}>{video.format === "pdf" ? "Share PDF" : (video.format === "mp3" || video.format === "m4a") ? "Share audio" : "Share video"}</button>
     <button type="button" className="btn" disabled={uploading} onClick={onCancel}>Cancel details</button>
     <p className="field-hint">Details are temporary. Canceling leaves the recording on this device.</p>
   </section>;
@@ -218,7 +218,7 @@ function NativeVideoInbox() {
     <h3>Incoming recordings</h3>
     {status && <p>{status}</p>}
     {videos.length > 0 && <ul>{videos.map((video, index) =>
-      <li key={video.id}>{video.format === "mp3" ? "Audio (MP3)" : "Video"} {index + 1} — {(video.size / (1024 * 1024)).toFixed(2)} MB <button type="button" className="btn" disabled={previewing} onClick={() => void preview(video.id)}>Preview</button> <button type="button" className="btn" disabled={previewing} onClick={() => setSelectedId(video.id)}>Add details</button></li>
+      <li key={video.id}>{video.format === "pdf" ? "PDF document" : video.format === "m4a" ? "Audio (M4A)" : video.format === "mp3" ? "Audio (MP3)" : "Video"} {index + 1} — {(video.size / (1024 * 1024)).toFixed(2)} MB <button type="button" className="btn" disabled={previewing} onClick={() => void preview(video.id)}>Preview</button> <button type="button" className="btn" disabled={previewing} onClick={() => setSelectedId(video.id)}>Add details</button></li>
     )}</ul>}
     {selected && <NativeVideoDetails key={selected.id} video={selected} onCancel={() => setSelectedId(null)} upload={async details => (await adapter()).uploadPreviewVideo(details)} />}
     {previewError && <p className="form-error">{previewError}</p>}
