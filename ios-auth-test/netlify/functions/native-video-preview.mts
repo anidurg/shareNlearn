@@ -25,6 +25,39 @@ function isMP3(b: Buffer): boolean {
   }
   return frames>=2 && p===end;
 }
+// Structural ISO BMFF validation: require an audio track, no video track, and media data.
+function isM4A(b: Buffer): boolean {
+  function boxes(start:number,end:number) {
+    const out:{type:string,start:number,end:number}[]=[];
+    for(let p=start;p<end;){
+      if(end-p<8 || out.length>=100000) throw new Error("invalid box");
+      let n=b.readUInt32BE(p), h=8;
+      if(n===1){if(end-p<16) throw new Error("invalid size"); const big=b.readBigUInt64BE(p+8); if(big>BigInt(end-p)) throw new Error("invalid size"); n=Number(big);h=16;}
+      else if(n===0) n=end-p;
+      if(n<h||n>end-p) throw new Error("invalid size");
+      out.push({type:b.toString("latin1",p+4,p+8),start:p+h,end:p+n});p+=n;
+    }
+    return out;
+  }
+  try {
+    const top=boxes(0,b.length);
+    if(top[0]?.type!=="ftyp"||top[0].end-top[0].start<8||!top.some(x=>x.type==="mdat"&&x.end>x.start)) return false;
+    const handlers:string[]=[];
+    for(const moov of top.filter(x=>x.type==="moov"))
+      for(const trak of boxes(moov.start,moov.end).filter(x=>x.type==="trak"))
+        for(const mdia of boxes(trak.start,trak.end).filter(x=>x.type==="mdia"))
+          for(const h of boxes(mdia.start,mdia.end).filter(x=>x.type==="hdlr")){
+            if(h.end-h.start<12) return false;
+            handlers.push(b.toString("latin1",h.start+8,h.start+12));
+          }
+    return handlers.includes("soun")&&!handlers.includes("vide");
+  } catch { return false; }
+}
+// Basic PDF envelope check; native PDFKit performs document parsing.
+function isPDF(b: Buffer): boolean {
+  return /^%PDF-(?:1\.[0-7]|2\.0)(?:\r|\n)/.test(b.subarray(0,16).toString("latin1")) &&
+    /%%EOF[\x00\x09\x0a\x0c\x0d\x20]*$/.test(b.subarray(-1024).toString("latin1"));
+}
 export default async (req: Request, context: Context) => {
   if(context.site.id !== "b7911757-f272-4744-b704-1294f04e7a63") return reply({},404);
   if(!/^Bearer [^\s]+$/.test(req.headers.get("authorization")??"")) return reply({},401);
@@ -57,9 +90,9 @@ export default async (req: Request, context: Context) => {
   if(typeof d.title!=="string"||!d.title.trim()||d.title.length>200||typeof d.note!=="string"||d.note.length>2000||
     !Number.isInteger(d.size)||d.size<1||d.size>limit||typeof d.sha256!=="string"||!/^[a-f0-9]{64}$/.test(d.sha256)) return reply({},400);
   const format=d.format===undefined?"mp4":d.format;
-  if(format!=="mp4"&&format!=="mp3") return reply({},400);
-  const metadata={circle:d.circle,category:d.category,folder:d.folder,title:d.title,note:d.note,size:d.size,sha256:d.sha256,...(format==="mp3"?{format}: {})};
-  const finalKey=prefix+(format==="mp3"?"audio.mp3":"video");
+  if(format!=="mp4"&&format!=="mp3"&&format!=="m4a"&&format!=="pdf") return reply({},400);
+  const metadata={circle:d.circle,category:d.category,folder:d.folder,title:d.title,note:d.note,size:d.size,sha256:d.sha256,...(format!=="mp4"?{format}: {})};
+  const finalKey=prefix+(format==="mp3"?"audio.mp3":format==="m4a"?"audio.m4a":format==="pdf"?"document.pdf":"video");
   const existing=await store.getMetadata(finalKey);
   if(existing){
     if(existing.metadata?.signature!==hash(JSON.stringify(metadata))) return reply({code:"already_stored_conflict"},409);
@@ -73,7 +106,7 @@ export default async (req: Request, context: Context) => {
     parts.push(new Uint8Array(part));
   }
   const video=Buffer.concat(parts);
-  if(hash(video)!==d.sha256||(format==="mp3"?!isMP3(video):(video.length<12||video.toString("ascii",4,8)!=="ftyp"))) return reply({},400);
+  if(hash(video)!==d.sha256||(format==="mp3"?!isMP3(video):format==="m4a"?!isM4A(video):format==="pdf"?!isPDF(video):(video.length<12||video.toString("ascii",4,8)!=="ftyp"))) return reply({},400);
   const signature=hash(JSON.stringify(metadata));
   const result=await store.set(finalKey,new Blob([video]),{onlyIfNew:true,metadata:{signature,format}});
   if(!result.modified && (await store.getMetadata(finalKey))?.metadata?.signature!==signature) return reply({},409);
