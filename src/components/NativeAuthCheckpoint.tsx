@@ -41,15 +41,16 @@ async function loadTestCircles(): Promise<Response> {
   return (await adapter()).authenticatedIOSRequest("/api/native-test-circles");
 }
 
-export function NativeVideoDetails({ video, onCancel, loadCircles = loadTestCircles, upload }: {
+export function NativeVideoDetails({ video, onCancel, loadCircles = loadTestCircles, upload, submitted, onSubmitted }: {
+  submitted?: UploadDetails; onSubmitted?: (details: UploadDetails) => void;
   video: PendingVideo; onCancel: () => void; loadCircles?: () => Promise<Response>; upload?: (details: UploadDetails) => Promise<{stored:boolean;alreadyStored?:boolean}>;
 }) {
   const [previewCircles, setPreviewCircles] = useState<TestCircle[]>([]);
   const [circleStatus, setCircleStatus] = useState("Loading test circles…");
-  const [circle, setCircle] = useState("");
+  const [circle, setCircle] = useState(submitted?.circle ?? "");
   const [destinations, setDestinations] = useState<Record<string, Destination>>({});
-  const [category, setCategory] = useState("");
-  const [folder, setFolder] = useState("");
+  const [category, setCategory] = useState(submitted?.category ?? "");
+  const [folder, setFolder] = useState(submitted?.folder ?? "");
   useEffect(() => {
     let active = true;
     let generation = 0;
@@ -89,8 +90,8 @@ export function NativeVideoDetails({ video, onCancel, loadCircles = loadTestCirc
       window.removeEventListener("focus", refresh);
     };
   }, [loadCircles]);
-  const [title, setTitle] = useState("");
-  const [note, setNote] = useState("");
+  const [title, setTitle] = useState(submitted?.title ?? "");
+  const [note, setNote] = useState(submitted?.note ?? "");
   const destination = previewCircles.some(row => row.id === circle) ? destinations[circle] : undefined;
   const categoryValid = destination?.categories.some(row => row.id === category) ?? false;
   const folderValid = folder === "" || (destination?.folders.some(row => row.id === folder) ?? false);
@@ -107,13 +108,15 @@ export function NativeVideoDetails({ video, onCancel, loadCircles = loadTestCirc
     if (!upload || !complete || uploading || uploaded) return;
     setUploading(true); setUploadError("");
     try {
-      const result = await upload({id:video.id,circle,category,folder,title:title.trim(),note});
+      const details = {id:video.id,circle,category,folder,title:title.trim(),note};
+      onSubmitted?.(details);
+      const result = await upload(details);
       if (!result.stored) throw new Error();
       setAlreadyStored(result.alreadyStored === true);
       setUploaded(true);
     } catch (error) {
       const code = (error as {code?: string} | null)?.code;
-      setUploadError(code === "ALREADY_STORED_CONFLICT" ? "This recording is already stored with different details. Nothing was overwritten. Your local copy is retained." : "Upload could not be confirmed. Your recording is retained. Retry with the same details.");
+      setUploadError(code === "ALREADY_STORED_CONFLICT" ? "This recording is already stored with different details. Nothing was overwritten. Your local copy is retained." : code === "STORED_METADATA_UNAVAILABLE" ? "The existing upload could not be verified. Nothing was overwritten. Your local copy is retained." : "Upload could not be confirmed. Your file is retained. Retry with the same details.");
     }
     finally { setUploading(false); }
   }
@@ -154,11 +157,12 @@ export function NativeVideoDetails({ video, onCancel, loadCircles = loadTestCirc
     {uploadError && <p role="alert">{uploadError}</p>}
     <button type="button" className="btn btn-primary" disabled={!upload || !complete || uploading || uploaded} onClick={() => void share()}>{video.format === "pdf" ? "Share PDF" : (video.format === "mp3" || video.format === "m4a") ? "Share audio" : "Share video"}</button>
     <button type="button" className="btn" disabled={uploading} onClick={onCancel}>Cancel details</button>
-    <p className="field-hint">Details are temporary. Canceling leaves the recording on this device.</p>
+    <p className="field-hint">Submitted details are remembered while this inbox is open. Your local file is retained.</p>
   </section>;
 }
 
 function NativeVideoInbox() {
+  const [submittedDetails, setSubmittedDetails] = useState<Record<string, UploadDetails>>({});
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [previewing, setPreviewing] = useState(false);
   const [previewError, setPreviewError] = useState("");
@@ -220,7 +224,7 @@ function NativeVideoInbox() {
     {videos.length > 0 && <ul>{videos.map((video, index) =>
       <li key={video.id}>{video.format === "pdf" ? "PDF document" : video.format === "m4a" ? "Audio (M4A)" : video.format === "mp3" ? "Audio (MP3)" : "Video"} {index + 1} — {(video.size / (1024 * 1024)).toFixed(2)} MB <button type="button" className="btn" disabled={previewing} onClick={() => void preview(video.id)}>Preview</button> <button type="button" className="btn" disabled={previewing} onClick={() => setSelectedId(video.id)}>Add details</button></li>
     )}</ul>}
-    {selected && <NativeVideoDetails key={selected.id} video={selected} onCancel={() => setSelectedId(null)} upload={async details => (await adapter()).uploadPreviewVideo(details)} />}
+    {selected && <NativeVideoDetails key={selected.id} video={selected} submitted={submittedDetails[selected.id]} onSubmitted={details => setSubmittedDetails(old => ({...old,[details.id]:details}))} onCancel={() => setSelectedId(null)} upload={async details => (await adapter()).uploadPreviewVideo(details)} />}
     {previewError && <p className="form-error">{previewError}</p>}
     <p>Use non-sensitive test recordings only. Uploads go to private test storage; local copies are retained.</p>
   </section>;
