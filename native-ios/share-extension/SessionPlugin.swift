@@ -2,6 +2,7 @@ import Capacitor
 import Foundation
 import AVKit
 import AVFoundation
+import PDFKit
 import CryptoKit
 
 @objc(SessionPlugin)
@@ -346,11 +347,36 @@ public class SessionPlugin: CAPPlugin, CAPBridgedPlugin {
                 guard let url = try InboxViewController.video(id: id, in: directory) else {
                     call.reject("Video unavailable"); return
                 }
+                if url.pathExtension == "pdf" {
+                    guard let document = PDFDocument(url: url), !document.isLocked, document.pageCount > 0 else {
+                        call.reject("PDF cannot be opened"); return
+                    }
+                    let controller = UIViewController()
+                    let pdfView = PDFView()
+                    pdfView.document = document
+                    pdfView.autoScales = true
+                    pdfView.displayMode = .singlePageContinuous
+                    pdfView.translatesAutoresizingMaskIntoConstraints = false
+                    controller.view.backgroundColor = .systemBackground
+                    controller.view.addSubview(pdfView)
+                    NSLayoutConstraint.activate([
+                        pdfView.topAnchor.constraint(equalTo: controller.view.safeAreaLayoutGuide.topAnchor),
+                        pdfView.bottomAnchor.constraint(equalTo: controller.view.safeAreaLayoutGuide.bottomAnchor),
+                        pdfView.leadingAnchor.constraint(equalTo: controller.view.leadingAnchor),
+                        pdfView.trailingAnchor.constraint(equalTo: controller.view.trailingAnchor)
+                    ])
+                    controller.title = "PDF Preview"
+                    controller.navigationItem.rightBarButtonItem = UIBarButtonItem(systemItem: .done, primaryAction: UIAction { [weak controller] _ in controller?.dismiss(animated: true) })
+                    let navigation = UINavigationController(rootViewController: controller)
+                    navigation.modalPresentationStyle = .fullScreen
+                    presenter.present(navigation, animated: true) { call.resolve() }
+                    return
+                }
                 let asset = AVURLAsset(url: url)
                 asset.loadValuesAsynchronously(forKeys: ["playable", "tracks"]) {
                     DispatchQueue.main.async {
                         guard self.requireLocalApp(call) else { return }
-                        guard (url.pathExtension == "mp3" ? (asset.statusOfValue(forKey: "playable", error: nil) == .loaded && asset.statusOfValue(forKey: "tracks", error: nil) == .loaded && asset.isPlayable && !asset.tracks(withMediaType: .audio).isEmpty) : InboxViewController.isPlayableVideo(asset)),
+                        guard (["mp3", "m4a"].contains(url.pathExtension) ? (asset.statusOfValue(forKey: "playable", error: nil) == .loaded && asset.statusOfValue(forKey: "tracks", error: nil) == .loaded && asset.isPlayable && !asset.tracks(withMediaType: .audio).isEmpty) : InboxViewController.isPlayableVideo(asset)),
                               presenter.presentedViewController == nil,
                               presenter.viewIfLoaded?.window != nil else {
                             call.reject("Video cannot be played"); return
