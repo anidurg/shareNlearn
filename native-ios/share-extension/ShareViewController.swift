@@ -1,6 +1,7 @@
 import UIKit
 import UniformTypeIdentifiers
 import AVFoundation
+import PDFKit
 
 final class ShareViewController: UIViewController {
     private var started = false
@@ -21,7 +22,7 @@ final class ShareViewController: UIViewController {
         let diagnostic = "Attachments: \(providers.count); candidates: \(candidates.count). Types: " +
             providers.prefix(8).map { $0.registeredTypeIdentifiers.prefix(8).joined(separator: ", ") }.joined(separator: " | ")
         guard candidates.count == 1, let provider = candidates.first else {
-            finish("Choose one MP4 video or MP3 recording.\n" + diagnostic)
+            finish("Choose one MP4, MP3, M4A or PDF file.\n" + diagnostic)
             return
         }
         let identifier: String
@@ -32,9 +33,15 @@ final class ShareViewController: UIViewController {
         } else if provider.hasItemConformingToTypeIdentifier(UTType.mp3.identifier) {
             identifier = UTType.mp3.identifier
             declaredType = .mp3
+        } else if provider.hasItemConformingToTypeIdentifier(UTType.mpeg4Audio.identifier) {
+            identifier = UTType.mpeg4Audio.identifier
+            declaredType = .mpeg4Audio
+        } else if provider.hasItemConformingToTypeIdentifier(UTType.pdf.identifier) {
+            identifier = UTType.pdf.identifier
+            declaredType = .pdf
         } else if let candidate = provider.registeredTypeIdentifiers.first(where: {
             guard let t = UTType($0) else { return false }
-            return t.conforms(to: .audio) || t.conforms(to: .movie) || t.conforms(to: .data) || t.conforms(to: .fileURL)
+            return t.conforms(to: .pdf) || t.conforms(to: .audio) || t.conforms(to: .movie) || t.conforms(to: .data) || t.conforms(to: .fileURL)
         }) {
             identifier = candidate
             declaredType = nil
@@ -51,6 +58,8 @@ final class ShareViewController: UIViewController {
                 let type: UTType
                 if let declaredType { type = declaredType }
                 else if ext == "mp3" || suggestedExt.pathExtension.lowercased() == "mp3" { type = .mp3 }
+                else if ext == "m4a" || suggestedExt.pathExtension.lowercased() == "m4a" { type = .mpeg4Audio }
+                else if ext == "pdf" || suggestedExt.pathExtension.lowercased() == "pdf" { type = .pdf }
                 else if ext == "mp4" || suggestedExt.pathExtension.lowercased() == "mp4" { type = .mpeg4Movie }
                 else { throw ImportError.invalid }
                 let fm = FileManager.default
@@ -61,14 +70,17 @@ final class ShareViewController: UIViewController {
                 try fm.createDirectory(at: inbox, withIntermediateDirectories: true, attributes: [.protectionKey: FileProtectionType.complete])
                 let id = UUID().uuidString
                 let temp = inbox.appendingPathComponent(id + ".partial")
-                let final = inbox.appendingPathComponent(id + (type == .mp3 ? ".mp3" : ".mp4"))
+                let suffix = type == .pdf ? ".pdf" : type == .mpeg4Audio ? ".m4a" : type == .mp3 ? ".mp3" : ".mp4"
+                let final = inbox.appendingPathComponent(id + suffix)
                 defer { try? fm.removeItem(at: temp) }
                 try fm.copyItem(at: url, to: temp)
                 try fm.setAttributes([.protectionKey: FileProtectionType.complete], ofItemAtPath: temp.path)
                 let copied = try temp.resourceValues(forKeys: [.fileSizeKey])
                 guard copied.fileSize == size else { throw ImportError.invalid }
-                if type == .mp3 {
-                    let player = try AVAudioPlayer(contentsOf: temp, fileTypeHint: UTType.mp3.identifier)
+                if type == .pdf {
+                    guard let document = PDFDocument(url: temp), !document.isLocked, document.pageCount > 0 else { throw ImportError.invalid }
+                } else if type == .mp3 || type == .mpeg4Audio {
+                    let player = try AVAudioPlayer(contentsOf: temp, fileTypeHint: type.identifier)
                     guard player.duration > 0, player.prepareToPlay() else { throw ImportError.invalid }
                 } else {
                     let handle = try FileHandle(forReadingFrom: temp)
@@ -77,9 +89,9 @@ final class ShareViewController: UIViewController {
                     guard header.count >= 12, String(data: header.subdata(in: 4..<8), encoding: .ascii) == "ftyp" else { throw ImportError.invalid }
                 }
                 try fm.moveItem(at: temp, to: final)
-                self.finish(type == .mp3 ? "Audio saved to the private import inbox. Open Share & Learn to add details." : "Video saved to the private import inbox. Open Share & Learn to add details.", success: true)
+                self.finish(type == .pdf ? "PDF saved to the private import inbox. Open Share & Learn to add details." : (type == .mp3 || type == .mpeg4Audio) ? "Audio saved to the private import inbox. Open Share & Learn to add details." : "Video saved to the private import inbox. Open Share & Learn to add details.", success: true)
             } catch ImportError.size {
-                self.finish("Choose a nonempty MP4 or MP3 file no larger than 50 MB.")
+                self.finish("Choose a nonempty MP4, MP3, M4A or PDF file no larger than 50 MB.")
             } catch {
                 self.finish("Unable to prepare the recording. Nothing was shared to a Circle.\n" + diagnostic)
             }
