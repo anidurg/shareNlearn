@@ -17,12 +17,31 @@ export default async (req: Request, context: Context) => {
   if (!owner || !user?.id || user.id !== owner) return reply({},403);
   if (req.method !== "POST" || new URL(req.url).search) return reply({},400);
   const key = process.env.OPENAI_API_KEY;
-  const model = process.env.TRANSLATION_TEST_MODEL;
-  if (!key || !model || process.env.TRANSLATION_TEST_ENABLED !== "true") return reply({code:"test_disabled"},503);
-  // Activation requires a separate cost review; no provider request in this scaffold.
+  const model = "gpt-6.1-terra";
+  if (!key || process.env.TRANSLATION_TEST_ENABLED !== "true") return reply({code:"test_disabled"},503);
+  // Fixed short benchmark; no caller-controlled prompt or model.
   const store = getStore({name:"native-translation-test",consistency:"strong"});
   const existing = await store.get("suvani-benchmark-v1",{type:"json"});
-  const reservation = await store.get("suvani-benchmark-v1-attempt",{type:"json"});
-  return reply({ready:true,benchmark:"suvani-v1",existing:!!existing,attemptReserved:!!reservation,liveRequestsEnabled:false});
+  if (existing) return reply({cached:true,result:existing});
+  if (!(await reserveAttempt(store))) return reply({code:"attempt_already_reserved"},409);
+  // Short Kannada terminology benchmark, not a verified transcription of the magazine.
+  const source = "ಅಧ್ಯಾತ್ಮವಿದ್ಯೆ, ನಿಷ್ಕಾಮಕರ್ಮ, ಮೋಕ್ಷ, ಭಕ್ತಿ, ದ್ವೈತ, ಸಾಧನೆ, ಪರಮಾತ್ಮ, ಧರ್ಮ, ಗುರು, ಅನುಗ್ರಹ, ಶ್ರೇಯಸ್ಸು";
+  try {
+    const response = await fetch("https://api.openai.com/v1/responses", {
+      method:"POST", redirect:"error", signal:AbortSignal.timeout(20000),
+      headers:{"Authorization":"Bearer "+key,"Content-Type":"application/json"},
+      body:JSON.stringify({model,store:false,service_tier:"default",reasoning:{effort:"low"},max_output_tokens:2048,
+        instructions:"Translate the Kannada spiritual terms into faithful English in the Dvaita tradition. Preserve the original terms alongside English meanings. Explain ambiguity without inventing doctrine. Do not omit any term.",
+        input:source})
+    });
+    if (!response.ok) return reply({code:"provider_request_failed",providerStatus:response.status},502);
+    const data = await response.json();
+    const usage = data.usage;
+    const text = (Array.isArray(data.output)?data.output:[]).filter((item:any)=>item.type==="message").flatMap((item:any)=>Array.isArray(item.content)?item.content:[]).filter((part:any)=>part.type==="output_text"&&typeof part.text==="string").map((part:any)=>part.text).join("\n");
+    if (data.status!=="completed" || !text.trim() || !Number.isInteger(usage?.input_tokens) || !Number.isInteger(usage?.output_tokens)) return reply({code:"incomplete_translation"},502);
+    const result = {source,translation:text,model,usage,estimatedCostUSD:(usage.input_tokens+5*usage.output_tokens)/1000000,status:"unreviewed",createdAt:new Date().toISOString()};
+    await store.set("suvani-benchmark-v1",JSON.stringify(result),{onlyIfNew:true});
+    return reply({cached:false,result});
+  } catch { return reply({code:"attempt_failed_no_retry"},502); }
 };
 export const config: Config = {path:"/api/native-translation-test",method:["POST"],rateLimit:{action:"rate_limit",aggregateBy:"ip",windowSize:60,windowLimit:5}};
