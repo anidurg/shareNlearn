@@ -6,7 +6,7 @@ let sessionGeneration = 0;
 const panel = document.createElement("section");
 panel.hidden = true;
 panel.style.cssText = "max-width:720px;margin:2rem 0;padding:1.25rem;border:1px solid #aaa;border-radius:12px;font-family:system-ui";
-panel.innerHTML = '<h2>Kannada → English</h2><p>Build 13 · One-time spiritual glossary benchmark</p><p lang="kn">ಅಧ್ಯಾತ್ಮವಿದ್ಯೆ, ನಿಷ್ಕಾಮಕರ್ಮ, ಮೋಕ್ಷ, ಭಕ್ತಿ, ದ್ವೈತ, ಸಾಧನೆ, ಪರಮಾತ್ಮ, ಧರ್ಮ, ಗುರು, ಅನುಗ್ರಹ, ಶ್ರೇಯಸ್ಸು</p><p>One paid attempt only; saved results are reused. Not published.</p><button type="button">Translate to English</button><p role="status"></p><pre style="white-space:pre-wrap;overflow-wrap:anywhere"></pre>';
+panel.innerHTML = '<h2>Kannada → English</h2><p>Build 13 · One-time spiritual prose benchmark</p><p lang="kn">ನಿಷ್ಕಾಮಕರ್ಮದ ಮೂಲಕ ಮನಸ್ಸಿನ ಶುದ್ಧಿಯನ್ನು ಸಾಧಿಸಬೇಕು. ಭಗವಂತನ ಅನುಗ್ರಹದಿಂದ ಭಕ್ತಿ ಮತ್ತು ಜ್ಞಾನ ವೃದ್ಧಿಯಾಗುತ್ತವೆ.</p><p>One paid attempt only; saved results are reused. Not published.</p><button type="button">Translate to English</button><p role="status"></p><pre style="white-space:pre-wrap;overflow-wrap:anywhere"></pre>';
 document.body.append(panel);
 const translate = panel.querySelector("button"), translationStatus = panel.querySelector("[role=status]"), output = panel.querySelector("pre");
 translate.addEventListener("click", async () => {
