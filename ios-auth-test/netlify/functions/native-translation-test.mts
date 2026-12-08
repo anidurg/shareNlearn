@@ -6,7 +6,7 @@ import type { Config, Context } from "@netlify/functions";
 const reply = (body: unknown, status = 200) => Response.json(body, {status, headers: {"Cache-Control":"no-store", Vary:"Authorization, Cookie"}});
 // Reserve before any future paid request. Never release automatically on timeout.
 async function reserveAttempt(store: ReturnType<typeof getStore>) {
-  const result = await store.set("suvani-benchmark-v1-attempt-3", JSON.stringify({reservedAt:new Date().toISOString(),reason:"manual authorization after second HTTP 401 and key replacement"}), {onlyIfNew:true});
+  const result = await store.set("spiritual-passage-v1-attempt", JSON.stringify({reservedAt:new Date().toISOString(),reason:"manual authorization for replacement v3 key passage benchmark"}), {onlyIfNew:true});
   return result.modified;
 }
 export default async (req: Request, context: Context) => {
@@ -22,18 +22,18 @@ export default async (req: Request, context: Context) => {
   if (!key || process.env.TRANSLATION_TEST_ENABLED !== "true") return reply({code:"test_disabled"},503);
   // Fixed short benchmark; no caller-controlled prompt or model.
   const store = getStore({name:"native-translation-test",consistency:"strong"});
-  const existing = await store.get("suvani-benchmark-v1",{type:"json"});
+  const existing = await store.get("spiritual-passage-v1",{type:"json"});
   if (existing) return reply({cached:true,result:existing});
   if (!key.startsWith("sk-") || /\s/.test(key)) return reply({code:"invalid_key_format"},503);
   if (!(await reserveAttempt(store))) return reply({code:"attempt_already_reserved"},409);
   // Short Kannada terminology benchmark, not a verified transcription of the magazine.
-  const source = "ಅಧ್ಯಾತ್ಮವಿದ್ಯೆ, ನಿಷ್ಕಾಮಕರ್ಮ, ಮೋಕ್ಷ, ಭಕ್ತಿ, ದ್ವೈತ, ಸಾಧನೆ, ಪರಮಾತ್ಮ, ಧರ್ಮ, ಗುರು, ಅನುಗ್ರಹ, ಶ್ರೇಯಸ್ಸು";
+  const source = "ನಿಷ್ಕಾಮಕರ್ಮದ ಮೂಲಕ ಮನಸ್ಸಿನ ಶುದ್ಧಿಯನ್ನು ಸಾಧಿಸಬೇಕು. ಭಗವಂತನ ಅನುಗ್ರಹದಿಂದ ಭಕ್ತಿ ಮತ್ತು ಜ್ಞಾನ ವೃದ್ಧಿಯಾಗುತ್ತವೆ.";
   try {
     const response = await fetch("https://api.openai.com/v1/responses", {
       method:"POST", redirect:"error", signal:AbortSignal.timeout(20000),
       headers:{"Authorization":"Bearer "+key,"Content-Type":"application/json"},
       body:JSON.stringify({model,store:false,service_tier:"default",reasoning:{effort:"low"},max_output_tokens:2048,
-        instructions:"Translate the Kannada spiritual terms into faithful English in the Dvaita tradition. Preserve the original terms alongside English meanings. Explain ambiguity without inventing doctrine. Do not omit any term.",
+        instructions:"Translate this Kannada spiritual passage into faithful, readable English in the Dvaita tradition. Preserve important spiritual terms with contextual meanings. Do not add doctrine or omit sentences.",
         input:source})
     });
     if (!response.ok) {
@@ -47,7 +47,7 @@ export default async (req: Request, context: Context) => {
     const text = (Array.isArray(data.output)?data.output:[]).filter((item:any)=>item.type==="message").flatMap((item:any)=>Array.isArray(item.content)?item.content:[]).filter((part:any)=>part.type==="output_text"&&typeof part.text==="string").map((part:any)=>part.text).join("\n");
     if (data.status!=="completed" || !text.trim() || !Number.isInteger(usage?.input_tokens) || !Number.isInteger(usage?.output_tokens)) return reply({code:"incomplete_translation"},502);
     const result = {source,translation:text,model,usage,estimatedCostUSD:(usage.input_tokens+5*usage.output_tokens)/1000000,status:"unreviewed",createdAt:new Date().toISOString()};
-    await store.set("suvani-benchmark-v1",JSON.stringify(result),{onlyIfNew:true});
+    await store.set("spiritual-passage-v1",JSON.stringify(result),{onlyIfNew:true});
     return reply({cached:false,result});
   } catch { return reply({code:"attempt_failed_no_retry"},502); }
 };
