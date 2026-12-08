@@ -6,7 +6,7 @@ import type { Config, Context } from "@netlify/functions";
 const reply = (body: unknown, status = 200) => Response.json(body, {status, headers: {"Cache-Control":"no-store", Vary:"Authorization, Cookie"}});
 // Reserve before any future paid request. Never release automatically on timeout.
 async function reserveAttempt(store: ReturnType<typeof getStore>) {
-  const result = await store.set("suvani-benchmark-v1-attempt-2", JSON.stringify({reservedAt:new Date().toISOString(),reason:"manual authorization after first HTTP 401 and permission correction"}), {onlyIfNew:true});
+  const result = await store.set("suvani-benchmark-v1-attempt-3", JSON.stringify({reservedAt:new Date().toISOString(),reason:"manual authorization after second HTTP 401 and key replacement"}), {onlyIfNew:true});
   return result.modified;
 }
 export default async (req: Request, context: Context) => {
@@ -36,7 +36,12 @@ export default async (req: Request, context: Context) => {
         instructions:"Translate the Kannada spiritual terms into faithful English in the Dvaita tradition. Preserve the original terms alongside English meanings. Explain ambiguity without inventing doctrine. Do not omit any term.",
         input:source})
     });
-    if (!response.ok) return reply({code:"provider_request_failed",providerStatus:response.status},502);
+    if (!response.ok) {
+      const error = await response.json().catch(()=>null);
+      const known = ["invalid_api_key","incorrect_api_key","insufficient_permissions","missing_scope","insufficient_quota","model_not_found","invalid_request_error","rate_limit_exceeded","invalid_value","unsupported_parameter","invalid_api_key_format","account_deactivated"];
+      const providerCode = known.includes(error?.error?.code) ? error.error.code : known.includes(error?.error?.type) ? error.error.type : "unclassified";
+      return reply({code:"provider_request_failed_"+providerCode,providerStatus:response.status},502);
+    }
     const data = await response.json();
     const usage = data.usage;
     const text = (Array.isArray(data.output)?data.output:[]).filter((item:any)=>item.type==="message").flatMap((item:any)=>Array.isArray(item.content)?item.content:[]).filter((part:any)=>part.type==="output_text"&&typeof part.text==="string").map((part:any)=>part.text).join("\n");
