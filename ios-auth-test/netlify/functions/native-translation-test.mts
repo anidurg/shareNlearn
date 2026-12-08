@@ -11,7 +11,8 @@ async function reserveAttempt(store: ReturnType<typeof getStore>) {
 }
 export default async (req: Request, context: Context) => {
   if (context.site.id !== "b7911757-f272-4744-b704-1294f04e7a63") return reply({},404);
-  if (!/^Bearer [^\s]+$/.test(req.headers.get("authorization") ?? "")) return reply({},401);
+  // Browser identity uses same-origin session cookies; reject cross-origin POSTs.
+  if (req.headers.get("origin") !== "https://share-n-learn-ios-test.netlify.app" || req.headers.get("x-translation-test") !== "suvani-v1") return reply({},403);
   const user = await getUser();
   const owner = process.env.TRANSLATION_TEST_OWNER_ID;
   if (!owner || !user?.id || user.id !== owner) return reply({},403);
