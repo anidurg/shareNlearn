@@ -6,7 +6,7 @@ import type { Config, Context } from "@netlify/functions";
 const reply = (body: unknown, status = 200) => Response.json(body, {status, headers: {"Cache-Control":"no-store", Vary:"Authorization, Cookie"}});
 // Reserve before any future paid request. Never release automatically on timeout.
 async function reserveAttempt(store: ReturnType<typeof getStore>) {
-  const result = await store.set("suvani-benchmark-v1-attempt", JSON.stringify({reservedAt:new Date().toISOString()}), {onlyIfNew:true});
+  const result = await store.set("suvani-benchmark-v1-attempt-2", JSON.stringify({reservedAt:new Date().toISOString(),reason:"manual authorization after first HTTP 401 and permission correction"}), {onlyIfNew:true});
   return result.modified;
 }
 export default async (req: Request, context: Context) => {
@@ -17,13 +17,14 @@ export default async (req: Request, context: Context) => {
   const owner = process.env.TRANSLATION_TEST_OWNER_ID;
   if (!owner || !user?.id || user.id !== owner) return reply({},403);
   if (req.method !== "POST" || new URL(req.url).search) return reply({},400);
-  const key = process.env.OPENAI_API_KEY;
+  const key = process.env.OPENAI_API_KEY?.trim();
   const model = "gpt-6.1-terra";
   if (!key || process.env.TRANSLATION_TEST_ENABLED !== "true") return reply({code:"test_disabled"},503);
   // Fixed short benchmark; no caller-controlled prompt or model.
   const store = getStore({name:"native-translation-test",consistency:"strong"});
   const existing = await store.get("suvani-benchmark-v1",{type:"json"});
   if (existing) return reply({cached:true,result:existing});
+  if (!key.startsWith("sk-") || /\s/.test(key)) return reply({code:"invalid_key_format"},503);
   if (!(await reserveAttempt(store))) return reply({code:"attempt_already_reserved"},409);
   // Short Kannada terminology benchmark, not a verified transcription of the magazine.
   const source = "ಅಧ್ಯಾತ್ಮವಿದ್ಯೆ, ನಿಷ್ಕಾಮಕರ್ಮ, ಮೋಕ್ಷ, ಭಕ್ತಿ, ದ್ವೈತ, ಸಾಧನೆ, ಪರಮಾತ್ಮ, ಧರ್ಮ, ಗುರು, ಅನುಗ್ರಹ, ಶ್ರೇಯಸ್ಸು";
