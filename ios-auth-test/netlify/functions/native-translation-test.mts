@@ -7,7 +7,7 @@ import type { Config, Context } from "@netlify/functions";
 const reply = (body: unknown, status = 200) => Response.json(body, {status, headers: {"Cache-Control":"no-store", Vary:"Authorization, Cookie"}});
 // Reserve before any future paid request. Never release automatically on timeout.
 async function reserveAttempt(store: ReturnType<typeof getStore>) {
-  const result = await store.set("suvani-article-v1-attempt", JSON.stringify({reservedAt:new Date().toISOString(),reason:"authorized Suvani article trial"}), {onlyIfNew:true});
+  const result = await store.set("suvani-article-v2-attempt", JSON.stringify({reservedAt:new Date().toISOString(),reason:"authorized Suvani revision with Junk and Gem"}), {onlyIfNew:true});
   return result.modified;
 }
 export default async (req: Request, context: Context) => {
@@ -31,7 +31,7 @@ export default async (req: Request, context: Context) => {
   const bytes = Buffer.concat(chunks);
   if (size !== 8811 || createHash("sha256").update(bytes).digest("hex") !== "208667051a0f9f6fc54bdbc89691b930fc0ab47622cfd604c6ea2232094091d2") return reply({code:"invalid_source"},400);
   const source = new TextDecoder("utf-8",{fatal:true}).decode(bytes);
-  const existing = await store.get("suvani-article-v1",{type:"json"});
+  const existing = await store.get("suvani-article-v2",{type:"json"});
   if (existing) return reply({cached:true,result:existing});
   if (!key.startsWith("sk-") || /\s/.test(key)) return reply({code:"invalid_key_format"},503);
   if (!(await reserveAttempt(store))) return reply({code:"attempt_already_reserved"},409);
@@ -54,7 +54,7 @@ export default async (req: Request, context: Context) => {
     const text = (Array.isArray(data.output)?data.output:[]).filter((item:any)=>item.type==="message").flatMap((item:any)=>Array.isArray(item.content)?item.content:[]).filter((part:any)=>part.type==="output_text"&&typeof part.text==="string").map((part:any)=>part.text).join("\n");
     if (data.status!=="completed" || !text.trim() || !Number.isInteger(usage?.input_tokens) || !Number.isInteger(usage?.output_tokens)) return reply({code:"incomplete_translation"},502);
     const result = {source,translation:text,model,usage,estimatedCostUSD:(usage.input_tokens+5*usage.output_tokens)/1000000,status:"unreviewed",createdAt:new Date().toISOString()};
-    await store.set("suvani-article-v1",JSON.stringify(result),{onlyIfNew:true});
+    await store.set("suvani-article-v2",JSON.stringify(result),{onlyIfNew:true});
     return reply({cached:false,result});
   } catch { return reply({code:"attempt_failed_no_retry"},502); }
 };
