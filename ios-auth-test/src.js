@@ -6,21 +6,24 @@ let sessionGeneration = 0;
 const panel = document.createElement("section");
 panel.hidden = true;
 panel.style.cssText = "max-width:720px;margin:2rem 0;padding:1.25rem;border:1px solid #aaa;border-radius:12px;font-family:system-ui";
-panel.innerHTML = '<h2>Kannada → English</h2><p>Build 13 · One-time spiritual prose benchmark</p><p lang="kn">ನಿಷ್ಕಾಮಕರ್ಮದ ಮೂಲಕ ಮನಸ್ಸಿನ ಶುದ್ಧಿಯನ್ನು ಸಾಧಿಸಬೇಕು. ಭಗವಂತನ ಅನುಗ್ರಹದಿಂದ ಭಕ್ತಿ ಮತ್ತು ಜ್ಞಾನ ವೃದ್ಧಿಯಾಗುತ್ತವೆ.</p><p>One paid attempt only; saved results are reused. Not published.</p><button type="button">Translate to English</button><p role="status"></p><pre style="white-space:pre-wrap;overflow-wrap:anywhere"></pre>';
+panel.innerHTML = '<h2>Kannada → English</h2><p>Build 13 · Suvani article translation</p><p>Select the verified Suvani-Kannada-source.txt file.</p><label>Kannada source <input type="file" accept=".txt,text/plain"></label><p>One paid attempt only; saved results are reused. Not published.</p><button type="button">Translate to English</button><p role="status"></p><pre style="white-space:pre-wrap;overflow-wrap:anywhere"></pre>';
 document.body.append(panel);
 const translate = panel.querySelector("button"), translationStatus = panel.querySelector("[role=status]"), output = panel.querySelector("pre");
 translate.addEventListener("click", async () => {
   if (!allowed || panel.hidden || translate.disabled) return;
+  const file = panel.querySelector("input").files[0];
+  if (!file || file.size !== 8811) { translationStatus.textContent = "Select the verified 8,811-byte Kannada source file."; return; }
   const generation = sessionGeneration;
   translate.disabled = true;
   translationStatus.textContent = "Requesting translation…";
   output.textContent = "";
   try {
-    const response = await fetch("/api/native-translation-test", {method:"POST",credentials:"same-origin",headers:{"X-Translation-Test":"suvani-v1"},cache:"no-store"});
+    const response = await fetch("/api/native-translation-test", {method:"POST",credentials:"same-origin",headers:{"X-Translation-Test":"suvani-v1","Content-Type":"text/plain;charset=UTF-8"},body:file,cache:"no-store"});
     const data = await response.json();
     if (generation !== sessionGeneration) return;
     if (!response.ok) {
       translationStatus.textContent = "Test not completed: " + (data.code || response.status) + (data.providerStatus ? " (provider HTTP " + data.providerStatus + ")" : "") + ". Do not retry until investigated.";
+      if (data.code === "invalid_source") translate.disabled = false;
       return;
     }
     const result = data.result;
@@ -40,6 +43,7 @@ async function render() {
   const verified = (await response.json()).authenticated === true;
   sessionGeneration++;
   panel.hidden = !(user && verified);
+  panel.querySelector("input").value = "";
   output.textContent = "";
   translationStatus.textContent = "";
   translate.disabled = false;
@@ -71,7 +75,7 @@ form.addEventListener("submit", async event => {
   finally { password.value = ""; $("submit").disabled = false; }
 });
 $("logout").addEventListener("click", async () => {
-  sessionGeneration++; panel.hidden = true; output.textContent = ""; translationStatus.textContent = "";
+  sessionGeneration++; panel.hidden = true; panel.querySelector("input").value = ""; output.textContent = ""; translationStatus.textContent = "";
   try { await logout(); await render(); } catch { status.textContent = "Sign-out could not be confirmed."; }
 });
 start().catch(() => { status.textContent = "Unable to initialize authentication."; });
