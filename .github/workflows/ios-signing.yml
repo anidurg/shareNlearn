@@ -38,7 +38,7 @@ jobs:
           SDK=$(xcrun --sdk iphoneos --show-sdk-version)
           echo "iOS SDK: $SDK"
           test "${SDK%%.*}" -ge 26
-      - name: Prepare clean native project
+      - name: Test API boundaries and prepare the native project
         run: |
           npm ci --no-audit --no-fund
           node --experimental-strip-types --test native-ios/integration.test.mjs

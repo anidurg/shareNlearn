@@ -758,7 +758,10 @@ export default function App() {
     <div className="page">
       <div className="grain" aria-hidden="true" />
       {isNativeIOS() && user && !barred && !sharingIn && <>
-        <button type="button" className="btn" onClick={() => setInboxOpen(true)}>Shared files inbox</button>
+        <div className="join-actions">
+          <button type="button" className="btn" onClick={() => setInboxOpen(true)}>Shared files inbox</button>
+          <button type="button" className="btn-text" onClick={() => void logoutUser()}>Sign out</button>
+        </div>
         {inboxOpen && <div className="modal-backdrop"><section className="modal" role="dialog" aria-label="Shared files">
           <div className="modal-body">
             <NativeVideoInbox onSelect={file => {

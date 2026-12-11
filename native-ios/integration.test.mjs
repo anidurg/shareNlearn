@@ -8,8 +8,8 @@ test("restrict native credentials to isolated API routes", () => {
   for (const path of ["https://example.org/api/files","//example.org","/api/../admin","/api/%2e%2e/settings","/api/foo#test","/api/\\bad"]) {
     assert.throws(() => nativeApiUrl(origin,path));
   }
-  assert.throws(() => nativeApiUrl("https://example.org","/api/access"));
-  assert.equal(nativeApiUrl(origin,"/api/folders?circleId=12"),origin+"/api/folders?circleId=12");
+  assert.throws(() => nativeApiUrl("https://example.org","/api/my-access"));
+  assert.equal(nativeApiUrl(origin,"/api/circles/12/folders?circleId=12"),origin+"/api/circles/12/folders?circleId=12");
 });
 test("binary upload preserves all bytes and blocks redirects",async () => {
   const bytes = Uint8Array.from({length:65537},(_,i)=>i%256);
@@ -28,8 +28,8 @@ test("binary upload preserves all bytes and blocks redirects",async () => {
 });
 test("no credential override or redirected response",async()=>{
   const http={request:async()=>({status:302})};
-  await assert.rejects(nativeApiRequest(http,origin,"/api/access","test"),/redirect/);
-  await assert.rejects(nativeApiRequest(http,origin,"/api/access","test",{headers:{authorization:"bad"}}),/header/);
+  await assert.rejects(nativeApiRequest(http,origin,"/api/my-access","test"),/redirect/);
+  await assert.rejects(nativeApiRequest(http,origin,"/api/my-access","test",{headers:{authorization:"bad"}}),/header/);
 });
 test("retries reuse an attachment only for matching member, metadata and content",()=>{
   const id=(user="abc",name="ಕನ್ನಡ.pdf",data=[1,2])=>attachmentId(user,name,"application/pdf",new Uint8Array(data));
@@ -37,4 +37,11 @@ test("retries reuse an attachment only for matching member, metadata and content
   assert.notEqual(id(),id("def"));
   assert.notEqual(id(),id("abc","other.pdf"));
   assert.notEqual(id(),id("abc",undefined,[2,1]));
+});
+test("diagnostics remain read-only", async () => {
+  const http = {request:async () => assert.fail("unexpected network request")};
+  for (const path of ["/api/native-auth-probe","/api/native-test-circles"]) {
+    assert.throws(() => nativeApiUrl(origin,path+"?test"));
+    await assert.rejects(nativeApiRequest(http,origin,path,"test",{method:"POST"}), /method/);
+  }
 });

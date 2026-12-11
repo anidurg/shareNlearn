@@ -258,6 +258,11 @@ export function NativeAuthCheckpoint({children}: {children: React.ReactNode}) {
   const [google, setGoogle] = useState(false);
   useEffect(() => { void adapter().then(a => a.googleAvailable()).then(setGoogle).catch(() => {}); }, []);
   const [signedIn, setSignedIn] = useState(false);
+  useEffect(() => {
+    const reset = () => { clearSubmitted(); setSignedIn(false); };
+    window.addEventListener("ios-logout", reset);
+    return () => window.removeEventListener("ios-logout", reset);
+  }, []);
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const [email, setEmail] = useState("");

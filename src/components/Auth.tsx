@@ -546,6 +546,6 @@ export function AuthPanel({ onClose, initialMode = "welcome" }: AuthPanelProps) 
 }
 
 export function logoutUser() {
-  if (isNativeIOS()) return adapter().then(a => a.logoutFromIOS()).then(() => location.reload());
+  if (isNativeIOS()) return adapter().then(a => a.logoutFromIOS()).then(() => { window.dispatchEvent(new Event("ios-logout")); });
   return logout();
 }

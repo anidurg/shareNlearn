@@ -20,4 +20,3 @@ export async function adapter(): Promise<NativeAuth> {
   const url = new URL("/native-http.js", window.location.href).href;
   return import(/* @vite-ignore */ url);
 }
-

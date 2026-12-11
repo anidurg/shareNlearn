@@ -12,6 +12,11 @@ type NativeHttp = {
   }): Promise<{ status: number; data: unknown; headers: Record<string, string> }>;
 };
 
+// Keep the diagnostic endpoints read-only even inside the signed app.
+const resources = new Set(
+  "admin audio blocks bookmarks books circle-covers circles discussions email-signin experiences facts field-audio field-files field-video files guidelines hidden invites items library members my-access my-categories my-members native-auth-probe native-test-circles notifications photos posts recipes remedies reports settings shared shares songs transliterate uploads words".split(" "),
+);
+
 export function nativeApiUrl(origin: string, path: string): string {
   const base = new URL(origin);
   if (base.origin !== origin ||
@@ -22,6 +27,10 @@ export function nativeApiUrl(origin: string, path: string): string {
     throw new Error("Native API requires a relative API path.");
   }
   const url = new URL(path, base);
+  const resource = url.pathname.split("/")[2];
+  if (!resources.has(resource) || (resource.startsWith("native-") && path !== "/api/" + resource)) {
+    throw new Error("Unknown API resource.");
+  }
   if (url.origin !== base.origin || !url.pathname.startsWith("/api/")) {
     throw new Error("Native API destination refused.");
   }
@@ -36,7 +45,8 @@ export async function nativeApiRequest(
 ): Promise<Response> {
   const url = nativeApiUrl(origin, path);
   const method = (init.method ?? "GET").toUpperCase();
-  if (!["GET", "PUT", "POST", "PATCH", "DELETE"].includes(method) ||
+  if ((path.startsWith("/api/native-") && method !== "GET") ||
+      !["GET", "PUT", "POST", "PATCH", "DELETE"].includes(method) ||
       (method === "GET" && init.body != null)) throw new Error("Invalid API method.");
   let data: string | undefined;
   const binary = init.body instanceof Blob;
