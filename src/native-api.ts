@@ -1,4 +1,4 @@
-// Native transport foundation. Not wired into the browser or native UI yet.
+// Native transport foundation. Bundled separately for Capacitor.
 // Use an explicit isolated test origin until the complete native auth flow is tested.
 type NativeHttp = {
   request(options: {
@@ -6,6 +6,7 @@ type NativeHttp = {
     method: string;
     headers: Record<string, string>;
     data?: unknown;
+    dataType?: "file";
     responseType: "text";
     disableRedirects: boolean;
   }): Promise<{ status: number; data: unknown; headers: Record<string, string> }>;
@@ -17,7 +18,7 @@ export function nativeApiUrl(origin: string, path: string): string {
       origin !== "https://share-n-learn-ios-test.netlify.app") {
     throw new Error("Native API requires an isolated Share & Learn test origin.");
   }
-  if (path !== "/api/native-auth-probe" && path !== "/api/native-test-circles") {
+  if (!/^\/api\/[\w/-]+(?:\?[^#\\\s]*)?$/.test(path) || path.includes("//")) {
     throw new Error("Native API requires a relative API path.");
   }
   const url = new URL(path, base);
@@ -35,16 +36,27 @@ export async function nativeApiRequest(
 ): Promise<Response> {
   const url = nativeApiUrl(origin, path);
   const method = (init.method ?? "GET").toUpperCase();
-  // Read-only until native login, storage, and permission tests are complete.
-  if (method !== "GET" || init.body != null) throw new Error("Native writes are not enabled.");
+  if (!["GET", "PUT", "POST", "PATCH", "DELETE"].includes(method) ||
+      (method === "GET" && init.body != null)) throw new Error("Invalid API method.");
+  let data: string | undefined;
+  const binary = init.body instanceof Blob;
+  if (init.body instanceof Blob) {
+    const bytes = new Uint8Array(await init.body.arrayBuffer());
+    const parts: string[] = [];
+    for (let i = 0; i < bytes.length; i += 16384) {
+      parts.push(String.fromCharCode(...bytes.subarray(i, i + 16384)));
+    }
+    data = btoa(parts.join(""));
+  } else if (typeof init.body === "string") data = init.body;
+  else if (init.body != null) throw new Error("Unsupported API body.");
   if (!accessToken || /\s/.test(accessToken)) throw new Error("Native access token required.");
   const headers = new Headers(init.headers);
   for (const name of headers.keys()) {
-    if (name !== "accept") throw new Error("Native API header refused.");
+    if (!["accept", "content-type", "x-file-name"].includes(name)) throw new Error("Native API header refused.");
   }
   headers.set("Authorization", "Bearer " + accessToken);
   const result = await http.request({
-    url, method, headers: Object.fromEntries(headers.entries()),
+    url, method, data, ...(binary ? { dataType: "file" as const } : {}), headers: Object.fromEntries([...headers].map(([k,v]) => [k === "content-type" ? "Content-Type" : k, v])),
     responseType: "text", disableRedirects: true,
   });
   if (result.status >= 300 && result.status < 400) throw new Error("Native API redirect refused.");

@@ -1,5 +1,6 @@
 {
   "appId": "com.sharenlearn.app",
   "appName": "Share & Learn",
+  "loggingBehavior": "none",
   "webDir": "www"
 }

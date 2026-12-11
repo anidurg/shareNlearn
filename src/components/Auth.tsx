@@ -1,3 +1,4 @@
+import { adapter, isNativeIOS } from "../ios";
 import { useEffect, useState } from "react";
 import {
   login,
@@ -34,6 +35,15 @@ export function useIdentityUser() {
 
   useEffect(() => {
     let mounted = true;
+    if (isNativeIOS()) {
+      void adapter().then(a => a.currentMember()).then(member => {
+        if (mounted) { setUser(member); setReady(true); }
+      }).catch(() => {
+        if (mounted && window.confirm("Unable to load your account. Retry?")) location.reload();
+        else if (mounted) void logoutUser();
+      });
+      return () => { mounted = false; };
+    }
     // The order matters. `restoreSession()` puts the `nf_jwt` cookie back from the
     // session GoTrue persisted, because `getUser()` treats a persisted session
     // with no cookie beside it as a session to throw away — which is what asked
@@ -82,6 +92,7 @@ export function useIdentityUser() {
    * functions will accept.
    */
   useEffect(() => {
+    if (isNativeIOS()) return;
     function renew() {
       if (document.visibilityState === "visible") void withFreshSession();
     }
@@ -535,5 +546,6 @@ export function AuthPanel({ onClose, initialMode = "welcome" }: AuthPanelProps) 
 }
 
 export function logoutUser() {
+  if (isNativeIOS()) return adapter().then(a => a.logoutFromIOS()).then(() => location.reload());
   return logout();
 }

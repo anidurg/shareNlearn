@@ -187,12 +187,12 @@ export function attachmentDisposition(raw: unknown, inline: boolean): string {
 }
 
 /**
- * Keys are minted server-side as `<memberId>_<uuid>`, exactly as a photo's are:
+ * Keys are minted server-side as `<memberId>_<digest>`, exactly as a photo's are:
  * one path segment, unguessable, and saying who uploaded it without a lookup —
  * which is what lets an answer refuse a key the member did not upload themselves.
  */
-export function attachmentKeyFor(user: User, uuid: string) {
-  return `${user.id}_${uuid}`;
+export function attachmentKeyFor(user: User, digest: string) {
+  return `${user.id}_${digest}`;
 }
 
 export function isAttachmentKey(value: unknown): value is string {

@@ -3,11 +3,12 @@ import ReactDOM from "react-dom/client";
 import "./identity";
 import "./styles.css";
 import App from "./App";
-import { NativeAuthCheckpoint, isNativeIOS } from "./components/NativeAuthCheckpoint";
+import { NativeAuthCheckpoint } from "./components/NativeAuthCheckpoint";
 import { AppCrashNote, ErrorBoundary } from "./components/ErrorBoundary";
 import { captureIncomingShare } from "./incoming-share";
 import { registerServiceWorker } from "./pwa";
 
+import { isNativeIOS } from "./ios";
 const nativeIOS = isNativeIOS();
 if (!nativeIOS) registerServiceWorker();
 
@@ -24,7 +25,7 @@ if (!nativeIOS && captureIncomingShare()) window.location.hash = "#/incoming";
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <ErrorBoundary where="app" fallback={() => <AppCrashNote />}>
-      {nativeIOS ? <NativeAuthCheckpoint /> : <App />}
+      {nativeIOS ? <NativeAuthCheckpoint><App /></NativeAuthCheckpoint> : <App />}
     </ErrorBoundary>
   </React.StrictMode>,
 );

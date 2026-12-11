@@ -1,3 +1,5 @@
+import Darwin
+import AuthenticationServices
 import Capacitor
 import Foundation
 import AVKit
@@ -6,10 +8,13 @@ import PDFKit
 import CryptoKit
 
 @objc(SessionPlugin)
-public class SessionPlugin: CAPPlugin, CAPBridgedPlugin {
+public class SessionPlugin: CAPPlugin, CAPBridgedPlugin, ASWebAuthenticationPresentationContextProviding {
     public let identifier = "SessionPlugin"
     public let jsName = "NativeSession"
     public let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "readImport", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "removeImport", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "googleLogin", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "seedUploadTestVideo", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "uploadPreviewVideo", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "testVideoInbox", returnType: CAPPluginReturnPromise),
@@ -414,6 +419,70 @@ public class SessionPlugin: CAPPlugin, CAPBridgedPlugin {
                 }
             } catch { call.reject("Video unavailable") }
         }
+    }
+
+    private var loginSession: ASWebAuthenticationSession?
+
+    public func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor {
+        bridge?.webView?.window ?? ASPresentationAnchor()
+    }
+
+    @objc func googleLogin(_ call: CAPPluginCall) {
+        guard requireLocalApp(call) else { return }
+        DispatchQueue.main.async {
+            guard self.loginSession == nil else { call.reject("Login in progress"); return }
+            let state = UUID().uuidString
+            let url = URL(string: "https://share-n-learn-ios-test.netlify.app/#ios-google=" + state)!
+            let session = ASWebAuthenticationSession(url: url, callbackURLScheme: "com.sharenlearn.app") { callback, _ in
+                self.loginSession = nil
+                guard let callback, callback.scheme == "com.sharenlearn.app", callback.host == "login",
+                      let fragment = callback.fragment else { call.reject("Login cancelled"); return }
+                var params = URLComponents()
+                params.percentEncodedQuery = fragment
+                let items = params.queryItems ?? []
+                guard items.first(where: { $0.name == "state" })?.value == state,
+                      let token = items.first(where: { $0.name == "refresh_token" })?.value,
+                      !token.isEmpty else { call.reject("Invalid login"); return }
+                call.resolve(["refreshToken": token])
+            }
+            session.prefersEphemeralWebBrowserSession = true
+            session.presentationContextProvider = self
+            self.loginSession = session
+            if !session.start() { self.loginSession = nil; call.reject("Login unavailable") }
+        }
+    }
+
+    // Resolve only validated inbox UUIDs. Keep each bridge message bounded.
+    @objc func readImport(_ call: CAPPluginCall) {
+        guard requireLocalApp(call) else { return }
+        uploadQueue.async {
+            do {
+                guard let id = call.getString("id"), let offset = call.getInt("offset"),
+                      offset >= 0, offset < 50 * 1024 * 1024,
+                      let directory = InboxViewController.inbox(),
+                      let url = try InboxViewController.video(id: id, in: directory)
+                else { throw CocoaError(.fileReadNoPermission) }
+                let fd = Darwin.open(url.path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK)
+                guard fd >= 0 else { throw CocoaError(.fileReadNoPermission) }
+                let file = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+                defer { file.closeFile() }
+                try file.seek(toOffset: UInt64(offset))
+                guard let data = try file.read(upToCount: 512 * 1024), !data.isEmpty
+                else { throw CocoaError(.fileReadCorruptFile) }
+                call.resolve(["chunk": data.base64EncodedString()])
+            } catch { call.reject("Unable to read import") }
+        }
+    }
+
+    @objc func removeImport(_ call: CAPPluginCall) {
+        guard requireLocalApp(call) else { return }
+        do {
+            guard let id = call.getString("id"), let directory = InboxViewController.inbox(),
+                  let url = try InboxViewController.video(id: id, in: directory)
+            else { throw CocoaError(.fileReadNoPermission) }
+            try FileManager.default.removeItem(at: url)
+            call.resolve()
+        } catch { call.reject("Unable to remove import") }
     }
 
     @objc func listPendingVideos(_ call: CAPPluginCall) {

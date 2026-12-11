@@ -1,3 +1,4 @@
+import { adapter, isNativeIOS } from "./ios";
 import { withFreshSession } from "./session";
 
 export type ItemType =
@@ -2400,6 +2401,7 @@ async function parseOrThrow(res: Response) {
  * would only turn a log-in prompt into a spinner.
  */
 async function request(path: string, init?: RequestInit): Promise<Response> {
+  if (isNativeIOS()) return (await adapter()).authenticatedIOSRequest(path, init);
   const options: RequestInit = { credentials: "same-origin", ...init };
   const res = await fetch(path, options);
   if (res.status !== 401) return res;

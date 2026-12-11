@@ -1,19 +1,10 @@
+import { type NativeAuth, adapter, isNativeIOS } from "../ios";
+import type { IncomingFile } from "../incoming-share";
 import { useEffect, useState, type FormEvent } from "react";
 
 type UploadDetails = {id:string;circle:string;category:string;folder:string;title:string;note:string};
 // Private native WebView storage, scoped to the current login lifecycle.
 const detailsPrefix = "native-upload-details-v1:";
-function readSubmitted(id: string): UploadDetails | undefined {
-  if (!isNativeIOS()) return;
-  try {
-    const value = JSON.parse(localStorage.getItem(detailsPrefix + id) ?? "null");
-    if (value?.id === id && ["circle","category","folder","title","note"].every(key => typeof value[key] === "string")) return value;
-  } catch { /* Invalid or unavailable local storage. */ }
-}
-function rememberSubmitted(details: UploadDetails) {
-  if (!isNativeIOS()) return;
-  localStorage.setItem(detailsPrefix + details.id, JSON.stringify(details));
-}
 function clearSubmitted() {
   if (!isNativeIOS()) return;
   for (let i = localStorage.length - 1; i >= 0; i--) {
@@ -21,26 +12,6 @@ function clearSubmitted() {
     if (key?.startsWith(detailsPrefix)) localStorage.removeItem(key);
   }
 }
-type NativeAuth = {
-  uploadPreviewVideo(details: UploadDetails): Promise<{stored:boolean;alreadyStored?:boolean}>;
-  signInFromIOS(email: string, password: string): Promise<string>;
-  restoreIOSSession(): Promise<boolean>;
-  authenticatedIOSRequest(path: string): Promise<Response>;
-  logoutFromIOS(): Promise<boolean>;
-};
-
-export function isNativeIOS(): boolean {
-  const bridge = (window as Window & { Capacitor?: { isNativePlatform(): boolean; getPlatform(): string } }).Capacitor;
-  return window.location.protocol === "capacitor:" && window.location.hostname === "localhost" &&
-    bridge?.isNativePlatform() === true && bridge.getPlatform() === "ios";
-}
-
-async function adapter(): Promise<NativeAuth> {
-  if (!isNativeIOS()) throw new Error("Native iOS required");
-  const url = new URL("/native-http.js", window.location.href).href;
-  return import(/* @vite-ignore */ url);
-}
-
 async function verify(auth: NativeAuth): Promise<boolean> {
   if (!(await auth.restoreIOSSession())) return false;
   const response = await auth.authenticatedIOSRequest("/api/native-auth-probe");
@@ -183,9 +154,26 @@ export function NativeVideoDetails({ video, onCancel, loadCircles = loadTestCirc
   </section>;
 }
 
-function NativeVideoInbox() {
-  const [submittedDetails, setSubmittedDetails] = useState<Record<string, UploadDetails>>({});
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+export function NativeVideoInbox({onSelect}: {onSelect(file: IncomingFile): void}) {
+  async function select(video: PendingVideo) {
+    if (previewing || !video.format) return;
+    setPreviewing(true);
+    setPreviewError("");
+    try {
+      const type = {mp3:"audio/mpeg", mp4:"video/mp4", m4a:"audio/mp4", pdf:"application/pdf"}[video.format];
+      const chunks: Blob[] = [];
+      for (let offset = 0; offset < video.size;) {
+        const {chunk} = await inboxPlugin().readImport({id:video.id, offset});
+        const bytes = Uint8Array.from(atob(chunk), c => c.charCodeAt(0));
+        if (!bytes.length || offset + bytes.length > video.size) throw new Error();
+        chunks.push(new Blob([bytes]));
+        offset += bytes.length;
+      }
+      const name = "WhatsApp-" + video.id.slice(0,8) + "." + video.format;
+      onSelect({url:"inbox:" + video.id, name, type, file:new File(chunks, name, {type})});
+    } catch { setPreviewError("Unable to open this file. Please try again."); }
+    finally { setPreviewing(false); }
+  }
   const [previewing, setPreviewing] = useState(false);
   const [previewError, setPreviewError] = useState("");
   async function preview(id: string) {
@@ -218,14 +206,14 @@ function NativeVideoInbox() {
         if (!result || !Array.isArray(result.videos)) throw new Error();
         if (active && current === generation) {
           setVideos(result.videos);
-          setSelectedId(id => result.videos.some(video => video.id === id) ? id : null);
-          setStatus(result.videos.length ? "" : "No incoming recordings.");
+
+          setStatus(result.videos.length ? "" : "No incoming files.");
         }
       } catch {
         if (active && current === generation) {
           setVideos([]);
-          setSelectedId(null);
-          setStatus("Incoming recordings are unavailable.");
+
+          setStatus("Incoming files are unavailable.");
         }
       }
     }
@@ -239,20 +227,36 @@ function NativeVideoInbox() {
       window.removeEventListener("focus", refresh);
     };
   }, []);
-  const selected = videos.find(video => video.id === selectedId);
+
   return <section aria-label="Incoming videos">
-    <h3>Incoming recordings</h3>
+    <h3>Incoming files</h3>
     {status && <p>{status}</p>}
     {videos.length > 0 && <ul>{videos.map((video, index) =>
-      <li key={video.id}>{video.format === "pdf" ? "PDF document" : video.format === "m4a" ? "Audio (M4A)" : video.format === "mp3" ? "Audio (MP3)" : "Video"} {index + 1} — {(video.size / (1024 * 1024)).toFixed(2)} MB <button type="button" className="btn" disabled={previewing} onClick={() => void preview(video.id)}>Preview</button> <button type="button" className="btn" disabled={previewing} onClick={() => setSelectedId(video.id)}>Add details</button></li>
+      <li key={video.id}>{video.format === "pdf" ? "PDF document" : video.format === "m4a" ? "Audio (M4A)" : video.format === "mp3" ? "Audio (MP3)" : "Video"} {index + 1} — {(video.size / (1024 * 1024)).toFixed(2)} MB <button type="button" className="btn" disabled={previewing} onClick={() => void preview(video.id)}>Preview</button> <button type="button" className="btn" disabled={previewing} onClick={() => void select(video)}>Upload and add details</button></li>
     )}</ul>}
-    {selected && <NativeVideoDetails key={selected.id} video={selected} submitted={submittedDetails[selected.id] ?? readSubmitted(selected.id)} onSubmitted={details => { rememberSubmitted(details); setSubmittedDetails(old => ({...old,[details.id]:details})); }} onCancel={() => setSelectedId(null)} upload={async details => (await adapter()).uploadPreviewVideo(details)} />}
     {previewError && <p className="form-error">{previewError}</p>}
-    <p>Use non-sensitive test recordings only. Uploads go to private test storage; local copies are retained.</p>
+    <p>Use test files only. Choosing Upload sends the file to test storage. Only saving the form shares it with a circle.</p>
   </section>;
 }
 
-export function NativeAuthCheckpoint() {
+function inboxPlugin() {
+  if (!isNativeIOS()) throw new Error();
+  return (window as unknown as {Capacitor:{Plugins:{NativeSession:{
+    readImport(input:{id:string;offset:number}):Promise<{chunk:string}>;
+    removeImport(input:{id:string}):Promise<void>;
+  }}}}).Capacitor.Plugins.NativeSession;
+}
+
+export function removeSavedImport(file?: IncomingFile) {
+  if (file?.url.startsWith("inbox:")) {
+    void inboxPlugin().removeImport({id:file.url.slice(6)}).catch(() =>
+      window.alert("Saved, but the file remains on this device. Do not share it again."));
+  }
+}
+
+export function NativeAuthCheckpoint({children}: {children: React.ReactNode}) {
+  const [google, setGoogle] = useState(false);
+  useEffect(() => { void adapter().then(a => a.googleAvailable()).then(setGoogle).catch(() => {}); }, []);
   const [signedIn, setSignedIn] = useState(false);
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -285,30 +289,25 @@ export function NativeAuthCheckpoint() {
       setBusy(false);
     }
   }
-  async function signOut() {
-    if (busy) return;
+  async function loginGoogle() {
     setBusy(true);
     setError("");
     try {
       clearSubmitted();
-      const confirmed = await (await adapter()).logoutFromIOS();
-      setSignedIn(false);
-      if (!confirmed) setError("Signed out on this device; server logout could not be confirmed.");
-    } catch {
-      setError("Sign-out could not be fully confirmed. Please retry.");
-    } finally { setBusy(false); }
+      await (await adapter()).googleSignIn();
+      setSignedIn(true);
+    } catch { setError("Google sign-in was cancelled or unavailable."); }
+    finally { setBusy(false); }
   }
+  if (signedIn) return <>{children}</>;
   return <main className="modal-backdrop">
     <section className="modal auth-modal">
-      <p className="modal-eyebrow">iOS development preview</p>
+      <p className="modal-eyebrow">iOS test environment</p>
       <h2 className="modal-title">Share &amp; Learn</h2>
       <div className="modal-body" style={{ minHeight: 0 }}>
-      {!ready ? <p>Checking your session…</p> : signedIn ? <>
-        <p className="form-notice">Signed in to the preview.</p>
-        <NativeVideoInbox />
-        <button className="btn btn-primary" disabled={busy} onClick={() => void signOut()}>Sign out</button>
-      </> : <form className="auth-form" onSubmit={submit}>
-        <p>Log in with an existing email and password. Email links and new accounts are not supported in this checkpoint.</p>
+      {!ready ? <p>Checking your session…</p> : <form className="auth-form" onSubmit={submit}>
+        <p>Use an existing test account.</p>
+        {google && <button type="button" className="btn" disabled={busy} onClick={() => void loginGoogle()}>Continue with Google</button>}
         <label className="field"><span>Email address</span><input type="email" autoComplete="email" required value={email} onChange={e => setEmail(e.target.value)} /></label>
         <label className="field"><span>Password</span><input type="password" autoComplete="current-password" required value={password} onChange={e => setPassword(e.target.value)} /></label>
         <p className="auth-hint">This test app keeps your session in the device Keychain until you sign out.</p>

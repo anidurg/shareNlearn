@@ -13,6 +13,7 @@ export function requestFromIOS(path: string, accessToken: string, init?: Request
 
 type Session = { accessToken: string; refreshToken: string; expiresAt: number };
 const storage = registerPlugin<{
+  googleLogin(): Promise<{refreshToken:string}>;
   save(options: { refreshToken: string }): Promise<void>;
   load(): Promise<{ hasSession: boolean; refreshToken?: string }>;
   clear(): Promise<void>;
@@ -148,5 +149,34 @@ export function uploadPreviewVideo(details: {id:string;circle:string;category:st
     const token = await freshToken();
     if (!token) throw new Error("Sign in required");
     return previewUpload.uploadPreviewVideo({...details,token});
+  });
+}
+
+export function googleAvailable() {
+  return CapacitorHttp.get({ url: TEST_ORIGIN + "/.netlify/identity/settings", disableRedirects: true })
+    .then(r => r.status === 200 && r.data?.external?.google === true);
+}
+
+export function googleSignIn() {
+  return serialized(async () => {
+    const { refreshToken } = await storage.googleLogin();
+    const next = await grant("refresh_token", { refresh_token: refreshToken });
+    const probe = await requestFromIOS("/api/native-auth-probe", next.accessToken);
+    if (!probe.ok || !(await probe.json()).authenticated) throw new Error("Login failed");
+    await accept(next);
+  });
+}
+
+export function currentMember() {
+  return serialized(async () => {
+    const token = await freshToken();
+    if (!token) throw new Error("Session expired");
+    const result = await CapacitorHttp.get({
+      url: TEST_ORIGIN + "/.netlify/identity/user", disableRedirects: true,
+      headers: { Authorization: "Bearer " + token },
+    });
+    const member = result.data;
+    if (result.status !== 200 || !member?.id) throw new Error("Member unavailable");
+    return { id: member.id, email: member.email, name: member.user_metadata?.full_name };
   });
 }
