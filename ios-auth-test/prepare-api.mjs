@@ -12,3 +12,4 @@ for (const file of readdirSync("../netlify/functions")) {
 }
 cpSync("../netlify/lib", "netlify/lib", {recursive:true});
 cpSync("../db", "db", {recursive:true});
+copyFileSync("database.ts", "db/index.ts");
