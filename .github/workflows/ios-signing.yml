@@ -46,7 +46,8 @@ jobs:
           npx tsc --noEmit
           SHARE_N_LEARN_NATIVE_TEST=1 npm run build
           cd native-ios
-          npm install --no-audit --no-fund
+          npm ci --no-audit --no-fund
+          npm audit --omit=dev --audit-level=critical
           node prepare.mjs
           npx cap add ios
           npx cap sync ios

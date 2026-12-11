@@ -12,7 +12,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: ios-${{ github.ref }}
+  group: ios-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
 jobs:
   build:
@@ -29,10 +29,10 @@ jobs:
       - name: Build bundled React frontend
         working-directory: .
         run: |
-          npm install --no-audit --no-fund
+          npm ci --no-audit --no-fund
           npm run build
       - name: Install isolated native dependencies
-        run: npm install --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
       - name: Generate bundled frontend prototype
         run: |
           node prepare.mjs
