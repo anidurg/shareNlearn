@@ -12,6 +12,7 @@ public class SessionPlugin: CAPPlugin, CAPBridgedPlugin, ASWebAuthenticationPres
     public let identifier = "SessionPlugin"
     public let jsName = "NativeSession"
     public let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "openAttachment", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "readImport", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "removeImport", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "googleLogin", returnType: CAPPluginReturnPromise),
@@ -370,54 +371,102 @@ public class SessionPlugin: CAPPlugin, CAPBridgedPlugin, ASWebAuthenticationPres
                 guard let url = try InboxViewController.video(id: id, in: directory) else {
                     call.reject("Video unavailable"); return
                 }
-                if url.pathExtension == "pdf" {
-                    guard let document = PDFDocument(url: url), !document.isLocked, document.pageCount > 0 else {
-                        call.reject("PDF cannot be opened"); return
-                    }
-                    let controller = UIViewController()
-                    let pdfView = PDFView()
-                    pdfView.document = document
-                    pdfView.autoScales = true
-                    pdfView.displayMode = .singlePageContinuous
-                    pdfView.translatesAutoresizingMaskIntoConstraints = false
-                    controller.view.backgroundColor = .systemBackground
-                    controller.view.addSubview(pdfView)
-                    NSLayoutConstraint.activate([
-                        pdfView.topAnchor.constraint(equalTo: controller.view.safeAreaLayoutGuide.topAnchor),
-                        pdfView.bottomAnchor.constraint(equalTo: controller.view.safeAreaLayoutGuide.bottomAnchor),
-                        pdfView.leadingAnchor.constraint(equalTo: controller.view.leadingAnchor),
-                        pdfView.trailingAnchor.constraint(equalTo: controller.view.trailingAnchor)
-                    ])
-                    controller.title = "PDF Preview"
-                    controller.navigationItem.rightBarButtonItem = UIBarButtonItem(systemItem: .done, primaryAction: UIAction { [weak controller] _ in controller?.dismiss(animated: true) })
-                    let navigation = UINavigationController(rootViewController: controller)
-                    navigation.modalPresentationStyle = .fullScreen
-                    presenter.present(navigation, animated: true) { call.resolve() }
-                    return
-                }
-                let asset = AVURLAsset(url: url)
-                asset.loadValuesAsynchronously(forKeys: ["playable", "tracks"]) {
-                    DispatchQueue.main.async {
-                        guard self.requireLocalApp(call) else { return }
-                        guard (["mp3", "m4a"].contains(url.pathExtension) ? (asset.statusOfValue(forKey: "playable", error: nil) == .loaded && asset.statusOfValue(forKey: "tracks", error: nil) == .loaded && asset.isPlayable && !asset.tracks(withMediaType: .audio).isEmpty) : InboxViewController.isPlayableVideo(asset)),
-                              presenter.presentedViewController == nil,
-                              presenter.viewIfLoaded?.window != nil else {
-                            call.reject("Video cannot be played"); return
-                        }
-                        do {
-                            let audioSession = AVAudioSession.sharedInstance()
-                            try audioSession.setCategory(.playback, mode: .default)
-                            try audioSession.setActive(true)
-                        } catch {
-                            call.reject("Unable to activate media playback"); return
-                        }
-                        let controller = AVPlayerViewController()
-                        controller.player = AVPlayer(playerItem: AVPlayerItem(asset: asset))
-                        controller.modalPresentationStyle = .fullScreen
-                        presenter.present(controller, animated: true) { call.resolve() }
-                    }
-                }
+                self.presentFile(url, presenter: presenter, call: call)
             } catch { call.reject("Video unavailable") }
+        }
+    }
+
+    // The controller (or the pending asset load) owns the downloaded copy.
+    private final class TemporaryAttachment {
+        let url: URL
+        init(_ url: URL) { self.url = url }
+        deinit { try? FileManager.default.removeItem(at: url) }
+    }
+    private static var attachmentKey: UInt8 = 0
+
+    @objc func openAttachment(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            guard self.requireLocalApp(call) else { return }
+            guard let key = call.getString("key"), key.range(of: "^[a-zA-Z0-9_-]{8,128}$", options: .regularExpression) != nil,
+                  let ext = call.getString("ext"), ["mp4","m4a","mp3","pdf"].contains(ext),
+                  let token = call.getString("token"), !token.isEmpty,
+                  let url = URL(string: "https://share-n-learn-ios-test.netlify.app/api/files/" + key)
+            else { call.reject("Invalid file"); return }
+            var request = URLRequest(url: url)
+            request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
+            let session = URLSession(configuration: .ephemeral, delegate: NoRedirect(), delegateQueue: nil)
+            session.downloadTask(with: request) { temp, response, error in
+                defer { session.finishTasksAndInvalidate() }
+                guard error == nil, let temp, let http = response as? HTTPURLResponse,
+                      http.statusCode == 200, http.url == url,
+                      let size = try? temp.resourceValues(forKeys: [.fileSizeKey]).fileSize,
+                      size > 0, size <= 50 * 1024 * 1024 else { call.reject("File unavailable"); return }
+                let copy = TemporaryAttachment(FileManager.default.temporaryDirectory
+                    .appendingPathComponent(UUID().uuidString).appendingPathExtension(ext))
+                do {
+                    try FileManager.default.moveItem(at: temp, to: copy.url)
+                    try FileManager.default.setAttributes([.protectionKey: FileProtectionType.complete], ofItemAtPath: copy.url.path)
+                } catch { call.reject("Cannot open file"); return }
+                DispatchQueue.main.async {
+                    guard self.requireLocalApp(call) else { return }
+                    guard let presenter = self.bridge?.viewController, presenter.presentedViewController == nil
+                    else { call.reject("Viewer busy"); return }
+                    self.presentFile(copy.url, presenter: presenter, call: call, temporary: copy)
+                }
+            }.resume()
+        }
+    }
+
+    private func presentFile(_ url: URL, presenter: UIViewController, call: CAPPluginCall,
+                             temporary: TemporaryAttachment? = nil) {
+        if url.pathExtension == "pdf" {
+            guard let document = PDFDocument(url: url), !document.isLocked, document.pageCount > 0 else {
+                call.reject("PDF cannot be opened"); return
+            }
+            let controller = UIViewController()
+            objc_setAssociatedObject(controller, &Self.attachmentKey, temporary, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
+            let pdfView = PDFView()
+            pdfView.document = document
+            pdfView.autoScales = true
+            pdfView.displayMode = .singlePageContinuous
+            pdfView.translatesAutoresizingMaskIntoConstraints = false
+            controller.view.backgroundColor = .systemBackground
+            controller.view.addSubview(pdfView)
+            NSLayoutConstraint.activate([
+                pdfView.topAnchor.constraint(equalTo: controller.view.safeAreaLayoutGuide.topAnchor),
+                pdfView.bottomAnchor.constraint(equalTo: controller.view.safeAreaLayoutGuide.bottomAnchor),
+                pdfView.leadingAnchor.constraint(equalTo: controller.view.leadingAnchor),
+                pdfView.trailingAnchor.constraint(equalTo: controller.view.trailingAnchor)
+            ])
+            controller.title = "PDF Preview"
+            controller.navigationItem.rightBarButtonItem = UIBarButtonItem(systemItem: .done, primaryAction: UIAction { [weak controller] _ in controller?.dismiss(animated: true) })
+            let navigation = UINavigationController(rootViewController: controller)
+            navigation.modalPresentationStyle = .fullScreen
+            presenter.present(navigation, animated: true) { call.resolve() }
+            return
+        }
+        let asset = AVURLAsset(url: url)
+        asset.loadValuesAsynchronously(forKeys: ["playable", "tracks"]) {
+            DispatchQueue.main.async {
+                guard self.requireLocalApp(call) else { return }
+                guard (["mp3", "m4a"].contains(url.pathExtension) ? (asset.statusOfValue(forKey: "playable", error: nil) == .loaded && asset.statusOfValue(forKey: "tracks", error: nil) == .loaded && asset.isPlayable && !asset.tracks(withMediaType: .audio).isEmpty) : InboxViewController.isPlayableVideo(asset)),
+                      presenter.presentedViewController == nil,
+                      presenter.viewIfLoaded?.window != nil else {
+                    call.reject("Video cannot be played"); return
+                }
+                do {
+                    let audioSession = AVAudioSession.sharedInstance()
+                    try audioSession.setCategory(.playback, mode: .default)
+                    try audioSession.setActive(true)
+                } catch {
+                    call.reject("Unable to activate media playback"); return
+                }
+                let controller = AVPlayerViewController()
+                objc_setAssociatedObject(controller, &Self.attachmentKey, temporary, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
+                controller.player = AVPlayer(playerItem: AVPlayerItem(asset: asset))
+                controller.modalPresentationStyle = .fullScreen
+                presenter.present(controller, animated: true) { call.resolve() }
+            }
         }
     }
 

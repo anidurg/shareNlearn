@@ -30,6 +30,33 @@ if (plugin) {
       if ((await plugin.load()).hasSession !== true) throw new Error();
       stage = "circles";
       const auth = await import("/native-http.js");
+      const access = await auth.authenticatedIOSRequest("/api/my-access");
+      if (!access.ok || !(await access.json()).loggedIn) throw new Error();
+      const listing = await auth.authenticatedIOSRequest("/api/circles");
+      const circles = (await listing.json()).circles;
+      if (!listing.ok || !circles?.length) throw new Error();
+      for (const resource of ["categories", "folders"]) {
+        const dest = await auth.authenticatedIOSRequest("/api/circles/" + circles[0].id + "/" + resource);
+        if (!dest.ok || !Array.isArray((await dest.json())[resource])) throw new Error();
+      }
+      stage = "native upload";
+      const fixture = await (await fetch("/inbox-test.mp4")).blob();
+      async function uploadFixture() {
+        const uploadId = crypto.randomUUID();
+        const part = await auth.authenticatedIOSRequest("/api/uploads/" + uploadId + "/parts/0", {
+          method:"PUT", headers:{"Content-Type":"application/octet-stream"}, body:fixture,
+        });
+        if (!part.ok || (await part.json()).bytes !== fixture.size) throw new Error();
+        const claim = await auth.authenticatedIOSRequest("/api/field-video", {
+          method:"POST", headers:{"Content-Type":"application/json"},
+          body:JSON.stringify({uploadId,parts:1,name:"simulator.mp4",contentType:"video/mp4"}),
+        });
+        const file = (await claim.json()).file;
+        if (!claim.ok || !file?.key || file.size !== fixture.size) throw new Error();
+        return file.key;
+      }
+      if (await uploadFixture() !== await uploadFixture()) throw new Error();
+      stage = "circles";
       const response = await auth.authenticatedIOSRequest("/api/native-test-circles");
       if (response.status !== 200) throw new Error();
       const data = await response.json();

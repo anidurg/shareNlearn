@@ -1,3 +1,4 @@
+import {adapter, isNativeIOS} from "../ios";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   AUDIO_ACCEPT,
@@ -112,6 +113,25 @@ export function fieldTakesAttachment(
 }
 
 /** Whether any question this category still asks could hold that file. */
+function NativeAttachment({file}: {file: FieldFile}) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(false);
+  async function open() {
+    setBusy(true);
+    setError(false);
+    try {
+      await (await adapter()).openAttachment(file.key, file.name.split(".").pop()!.toLowerCase());
+    } catch { setError(true); }
+    finally { setBusy(false); }
+  }
+  return <>
+    <button type="button" className="field-file-link" disabled={busy} onClick={() => void open()}>
+      {busy ? "Opening…" : "Open " + file.name}
+    </button>
+    {error && <span role="alert">Unable to open this attachment.</span>}
+  </>;
+}
+
 export function categoryTakesAttachment(
   category: CircleCategory,
   attachment: IncomingAttachment,
@@ -450,7 +470,7 @@ function VideoFieldInput({
       <span className="field-label">{field.label}{field.required && " · needed"}</span>
       {chosen.map((file) => (
         <div key={file.key}>
-          <video controls playsInline preload="metadata" src={file.url} style={{ maxWidth: "100%", maxHeight: 320 }} />
+          {isNativeIOS() ? <NativeAttachment file={file} /> : <video controls playsInline preload="metadata" src={file.url} style={{ maxWidth: "100%", maxHeight: 320 }} />}
           <p>{file.name} · {formatBytes(file.size)}</p>
           <button type="button" disabled={busy} onClick={() => onChange(fieldFilesValue([]))}>Remove video</button>
         </div>
@@ -523,9 +543,9 @@ function FileFieldInput({
 
       {chosen.map((file) => (
         <p className="file-chosen" key={file.key}>
-          <a href={file.url} target="_blank" rel="noreferrer">
+          {isNativeIOS() ? <NativeAttachment file={file} /> : <a href={file.url} target="_blank" rel="noreferrer">
             {file.name}
-          </a>
+          </a>}
           {file.size > 0 && <span className="muted"> · {formatBytes(file.size)}</span>}
           <button
             type="button"
@@ -668,7 +688,7 @@ function AudioFieldInput({
 
       {chosen.map((file) => (
         <p className="file-chosen" key={file.key}>
-          <audio controls preload="none" src={file.url} className="recorder-preview" />
+          {isNativeIOS() ? <NativeAttachment file={file} /> : <audio controls preload="none" src={file.url} className="recorder-preview" />}
           <span className="muted">
             {file.name}
             {file.size > 0 && ` · ${formatBytes(file.size)}`}
@@ -849,6 +869,8 @@ function FieldAnswer({ row }: { row: PostFieldValue }) {
       {/* Use the configured field type for playback: MP4 may be audio or video.
           Older API responses without uploadKind keep the existing audio fallback. */}
       {files.map((file) =>
+        isNativeIOS() && /\.(mp3|mp4|m4a|pdf)$/i.test(file.name)
+          ? <NativeAttachment key={file.key} file={file} /> :
         row.uploadKind === "video" ? (
           <span className="field-file-audio" key={file.key}>
             <video controls playsInline preload="metadata" src={file.url}

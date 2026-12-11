@@ -1,3 +1,4 @@
+import CryptoKit
 import UIKit
 import UniformTypeIdentifiers
 import AVFoundation
@@ -63,15 +64,14 @@ final class ShareViewController: UIViewController {
                 else if ext == "mp4" || suggestedExt.pathExtension.lowercased() == "mp4" { type = .mpeg4Movie }
                 else { throw ImportError.invalid }
                 let fm = FileManager.default
-                let values = try url.resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey])
-                guard values.isRegularFile == true, let size = values.fileSize, size > 0, size <= self.limit else { throw ImportError.size }
+                let values = try url.resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey, .isSymbolicLinkKey])
+                guard values.isSymbolicLink == false, values.isRegularFile == true, let size = values.fileSize, size > 0, size <= self.limit else { throw ImportError.size }
                 guard let container = fm.containerURL(forSecurityApplicationGroupIdentifier: self.group) else { throw ImportError.container }
                 let inbox = container.appendingPathComponent("IncomingVideos", isDirectory: true)
                 try fm.createDirectory(at: inbox, withIntermediateDirectories: true, attributes: [.protectionKey: FileProtectionType.complete])
                 let id = UUID().uuidString
                 let temp = inbox.appendingPathComponent(id + ".partial")
                 let suffix = type == .pdf ? ".pdf" : type == .mpeg4Audio ? ".m4a" : type == .mp3 ? ".mp3" : ".mp4"
-                let final = inbox.appendingPathComponent(id + suffix)
                 defer { try? fm.removeItem(at: temp) }
                 try fm.copyItem(at: url, to: temp)
                 try fm.setAttributes([.protectionKey: FileProtectionType.complete], ofItemAtPath: temp.path)
@@ -88,7 +88,24 @@ final class ShareViewController: UIViewController {
                     let header = try handle.read(upToCount: 12) ?? Data()
                     guard header.count >= 12, String(data: header.subdata(in: 4..<8), encoding: .ascii) == "ftyp" else { throw ImportError.invalid }
                 }
-                try fm.moveItem(at: temp, to: final)
+                // A repeat share from WhatsApp can arrive with a fresh provider URL.
+                // Derive a stable local UUID without loading the entire movie in RAM.
+                let reader = try FileHandle(forReadingFrom: temp)
+                defer { reader.closeFile() }
+                var hash = SHA256()
+                while let bytes = try reader.read(upToCount: 256 * 1024), !bytes.isEmpty {
+                    hash.update(data: bytes)
+                }
+                let hex = hash.finalize().prefix(16).map { String(format: "%02x", $0) }.joined()
+                let stable = [0..<8, 8..<12, 12..<16, 16..<20, 20..<32].map {
+                    String(hex.dropFirst($0.lowerBound).prefix($0.count))
+                }.joined(separator: "-")
+                let final = inbox.appendingPathComponent(stable + suffix)
+                do { try fm.moveItem(at: temp, to: final) }
+                catch let error as CocoaError where error.code == .fileWriteFileExists {
+                    self.finish("This file is already in your inbox. Open Share & Learn to add details.", success: true)
+                    return
+                }
                 self.finish(type == .pdf ? "PDF saved to the private import inbox. Open Share & Learn to add details." : (type == .mp3 || type == .mpeg4Audio) ? "Audio saved to the private import inbox. Open Share & Learn to add details." : "Video saved to the private import inbox. Open Share & Learn to add details.", success: true)
             } catch ImportError.size {
                 self.finish("Choose a nonempty MP4, MP3, M4A or PDF file no larger than 50 MB.")

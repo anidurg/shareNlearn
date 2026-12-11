@@ -13,6 +13,7 @@ export function requestFromIOS(path: string, accessToken: string, init?: Request
 
 type Session = { accessToken: string; refreshToken: string; expiresAt: number };
 const storage = registerPlugin<{
+  openAttachment(input: {key:string;ext:string;token:string}): Promise<void>;
   googleLogin(): Promise<{refreshToken:string}>;
   save(options: { refreshToken: string }): Promise<void>;
   load(): Promise<{ hasSession: boolean; refreshToken?: string }>;
@@ -178,5 +179,13 @@ export function currentMember() {
     const member = result.data;
     if (result.status !== 200 || !member?.id) throw new Error("Member unavailable");
     return { id: member.id, email: member.email, name: member.user_metadata?.full_name };
+  });
+}
+
+export function openAttachment(key:string, ext:string) {
+  return serialized(async () => {
+    const token = await freshToken();
+    if (!token) throw new Error("Sign in required");
+    await storage.openAttachment({key,ext,token});
   });
 }
