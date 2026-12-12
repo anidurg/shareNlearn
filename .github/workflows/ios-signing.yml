@@ -54,6 +54,8 @@ jobs:
           npx cap add ios
           npx cap sync ios
           ruby add-share-extension.rb
+          # Approved for this internal build using system encryption only.
+          /usr/libexec/PlistBuddy -c 'Add :ITSAppUsesNonExemptEncryption bool false' ios/App/App/Info.plist
       - name: Validate credentials, archive and export
         shell: bash
         working-directory: native-ios
@@ -156,6 +158,7 @@ jobs:
           APP="$DIR/verified/Payload/App.app"
           EXT="$APP/PlugIns/ShareExtension.appex"
           test -d "$EXT"
+          test "$(/usr/libexec/PlistBuddy -c 'Print ITSAppUsesNonExemptEncryption' "$APP/Info.plist")" = false
           xcrun swift test-share-rule.swift "$EXT/Info.plist"
           codesign --verify --deep --strict "$APP"
           codesign --verify --strict "$EXT"
