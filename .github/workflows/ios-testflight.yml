@@ -1,4 +1,4 @@
-name: iOS TestFlight Build 16 internal assignment
+name: iOS TestFlight Build 17 internal assignment
 on:
   push:
     branches: [feature/ios-app]
@@ -8,7 +8,7 @@ permissions:
   actions: read
 jobs:
   validate:
-    if: github.ref == 'refs/heads/feature/ios-app' && github.event_name == 'push' && github.event.head_commit.message == 'Assign validated TestFlight Build 16 to Share & Learn Internal Testers' && github.run_attempt == 1
+    if: github.ref == 'refs/heads/feature/ios-app' && github.event_name == 'push' && github.event.head_commit.message == 'Upload and assign TestFlight Build 17 to Share & Learn Internal Testers' && github.run_attempt == 1
     environment: ios-testflight
     runs-on: macos-15
     timeout-minutes: 35
@@ -18,14 +18,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          gh api repos/${{ github.repository }}/actions/runs/48902240844 | jq -e '.conclusion == "success" and .head_branch == "feature/ios-app" and .head_sha == "5eb0e59a6871f75721b9f36f647265d84f8f32f3" and .path == ".github/workflows/ios-signing.yml"' >/dev/null
+          gh api repos/${{ github.repository }}/actions/runs/48992309678 | jq -e '.conclusion == "success" and .head_branch == "feature/ios-app" and .head_sha == "81b7fd8f10dadc65dba3a066f8e539bbd649686c" and .path == ".github/workflows/ios-signing.yml"' >/dev/null
       - uses: actions/download-artifact@v4
         with:
           name: sharenlearn-ios-signed-test
-          run-id: 48902240844
+          run-id: 48992309678
           github-token: ${{ github.token }}
           path: signed
-      - name: Confirm signed artifact and assign processed Build 16 to internal testers
+      - name: Confirm signed artifact and assign processed Build 17 to internal testers
         shell: bash
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
@@ -48,25 +48,27 @@ jobs:
           test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$APP/Info.plist")" = com.sharenlearn.app
           codesign --verify --deep --strict "$APP"
           test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$APP/Info.plist")" = "1.0"
-          test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleVersion' "$APP/Info.plist")" = "16"
-          echo "ee4f9289d8b1c1494bc4edffbfbc1c57dba9197cc6bef7307f7e1ebeb798c92f  signed/ShareAndLearn.ipa" | shasum -a 256 -c -
+          test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleVersion' "$APP/Info.plist")" = "17"
+          echo "8eca1eee9dec63ccad0b39faabf6f5c1f00c262e2f47a4d87266ab6c51aa7e5b  signed/ShareAndLearn.ipa" | shasum -a 256 -c -
           EXT="$APP/PlugIns/ShareExtension.appex"
           codesign --verify --strict "$EXT"
           test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$EXT/Info.plist")" = com.sharenlearn.app.ShareExtension
-          test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleVersion' "$EXT/Info.plist")" = "16"
+          test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleVersion' "$EXT/Info.plist")" = "17"
           export API_PRIVATE_KEYS_DIR="$DIR/keys"
+          xcrun altool --validate-app -f signed/ShareAndLearn.ipa -t ios --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
+          xcrun altool --upload-app -f signed/ShareAndLearn.ipa -t ios --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
           node --input-type=module <<'NODE'
           import {sign} from 'node:crypto';
           import {readFileSync} from 'node:fs';
           const {ASC_KEY_ID:kid, ASC_ISSUER_ID:iss, API_PRIVATE_KEYS_DIR:dir}=process.env;
           const key=readFileSync(dir+'/AuthKey_'+kid+'.p8');
           const encode=o=>Buffer.from(JSON.stringify(o)).toString('base64url');
-          async function api(path,body) {
+          async function api(path,body,method=body?'POST':'GET') {
             const iat=Math.floor(Date.now()/1000)-5;
             const data=encode({alg:'ES256',kid,typ:'JWT'})+'.'+encode({iss,iat,exp:iat+600,aud:'appstoreconnect-v1'});
             const jwt=data+'.'+sign('sha256',Buffer.from(data),{key,dsaEncoding:'ieee-p1363'}).toString('base64url');
             const r=await fetch('https://api.appstoreconnect.apple.com/v1/'+path,{
-              method:body?'POST':'GET',redirect:'error',signal:AbortSignal.timeout(30000),
+              method,redirect:'error',signal:AbortSignal.timeout(30000),
               headers:{Authorization:'Bearer '+jwt,'Content-Type':'application/json'},body:JSON.stringify(body)
             });
             if (!r.ok) {
@@ -83,30 +85,41 @@ jobs:
           const group=one((await api('apps/'+app.id+'/betaGroups?limit=200')).filter(g=>
             g.attributes.isInternalGroup===true && g.attributes.name==='Share & Learn Internal Testers'),'internal group');
           console.log('Verified internal group',group.attributes.name);
+          let declared=false;
           for(let i=0;i<40;i++){
-            const builds=await api('builds?filter[app]='+app.id+'&filter[version]=16&limit=200');
+            const builds=await api('builds?filter[app]='+app.id+'&filter[version]=17&limit=200');
             let build;
             for (const item of builds) {
               const train=await api('builds/'+item.id+'/preReleaseVersion');
               if(train.attributes.version==='1.0' && train.attributes.platform==='IOS') build=item;
             }
-            console.log('Build 16:',build?.attributes.processingState||'awaiting processing');
+            console.log('Build 17:',build?.attributes.processingState||'awaiting processing');
             if(build && (build.attributes.expired || ['FAILED','INVALID'].includes(build.attributes.processingState))) throw Error('Build not eligible');
             if(build?.attributes.processingState==='VALID'){
               const state=async()=> {
                 const detail=await api('builds/'+build.id+'/buildBetaDetail');
                 console.log('Internal state:',detail.attributes.internalBuildState);
+                return detail.attributes.internalBuildState;
               };
-              await state();
+              if(await state()==='MISSING_EXPORT_COMPLIANCE'){
+                if(build.attributes.usesNonExemptEncryption===true) throw Error('Conflicting encryption status');
+                if(!declared && build.attributes.usesNonExemptEncryption!==false){
+                  const updated=await api('builds/'+build.id,{data:{type:'builds',id:build.id,attributes:{usesNonExemptEncryption:false}}},'PATCH');
+                  if(updated.attributes.usesNonExemptEncryption!==false) throw Error('Declaration not confirmed');
+                  declared=true;
+                  console.log('Build 17 non-exempt encryption: No');
+                }
+                await new Promise(resolve=>setTimeout(resolve,15000));
+                continue;
+              }
               const assigned=async()=> (await api('betaGroups/'+group.id+'/builds?limit=200')).some(b=>b.id===build.id);
               console.log('Automatic distribution:',group.attributes.hasAccessToAllBuilds);
               if(!await assigned()){
                 await api('betaGroups/'+group.id+'/relationships/builds',{data:[{type:'builds',id:build.id}]});
               }
-              if(!await assigned()) throw Error('Group membership unconfirmed');
-              console.log('Confirmed 1.0 (16) assignment to',group.attributes.name);
-              await state();
-              process.exit(0);
+              if(!await assigned()){ await new Promise(resolve=>setTimeout(resolve,15000)); continue; }
+              console.log('Confirmed 1.0 (17) assignment to',group.attributes.name);
+              if(['IN_BETA_TESTING','READY_FOR_BETA_TESTING'].includes(await state())) process.exit(0);
             }
             await new Promise(resolve=>setTimeout(resolve,30000));
           }
