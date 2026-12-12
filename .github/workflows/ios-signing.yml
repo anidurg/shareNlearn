@@ -38,6 +38,8 @@ jobs:
           SDK=$(xcrun --sdk iphoneos --show-sdk-version)
           echo "iOS SDK: $SDK"
           test "${SDK%%.*}" -ge 26
+      - name: Verify share sheet matching before signing
+        run: xcrun swift native-ios/test-share-rule.swift native-ios/share-extension/Info.plist
       - name: Test API boundaries and prepare the native project
         run: |
           npm ci --no-audit --no-fund
@@ -154,6 +156,7 @@ jobs:
           APP="$DIR/verified/Payload/App.app"
           EXT="$APP/PlugIns/ShareExtension.appex"
           test -d "$EXT"
+          xcrun swift test-share-rule.swift "$EXT/Info.plist"
           codesign --verify --deep --strict "$APP"
           codesign --verify --strict "$EXT"
           for target in "$APP" "$EXT"; do

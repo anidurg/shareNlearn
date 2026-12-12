@@ -12,5 +12,31 @@
 <key>NSExtension</key><dict>
 <key>NSExtensionPointIdentifier</key><string>com.apple.share-services</string>
 <key>NSExtensionPrincipalClass</key><string>$(PRODUCT_MODULE_NAME).ShareViewController</string>
-<key>NSExtensionAttributes</key><dict><key>NSExtensionActivationRule</key><dict><key>NSExtensionActivationSupportsMovieWithMaxCount</key><integer>1</integer><key>NSExtensionActivationSupportsFileWithMaxCount</key><integer>1</integer></dict></dict>
+<key>NSExtensionAttributes</key>
+<dict>
+    <!-- Match one file provider, even when WhatsApp adds a text caption.
+         A generic file still passes through format and content checks on import. -->
+    <key>NSExtensionActivationRule</key>
+    <string>
+    SUBQUERY(extensionItems, $item,
+        SUBQUERY($item.attachments, $provider,
+            ANY $provider.registeredTypeIdentifiers UTI-CONFORMS-TO "public.audio" OR
+            ANY $provider.registeredTypeIdentifiers UTI-CONFORMS-TO "public.movie" OR
+            ANY $provider.registeredTypeIdentifiers UTI-CONFORMS-TO "com.adobe.pdf" OR
+            ANY $provider.registeredTypeIdentifiers UTI-CONFORMS-TO "public.file-url" OR
+            ANY $provider.registeredTypeIdentifiers == "public.data"
+        ).@count == 1
+    ).@count == 1 AND
+    SUBQUERY(extensionItems, $item,
+        SUBQUERY($item.attachments, $provider,
+            NOT (ALL $provider.registeredTypeIdentifiers UTI-CONFORMS-TO "public.text")
+        ).@count > 0
+    ).@count == 1 AND
+    SUBQUERY(extensionItems, $item,
+        SUBQUERY($item.attachments, $provider,
+            NOT (ALL $provider.registeredTypeIdentifiers UTI-CONFORMS-TO "public.text")
+        ).@count > 1
+    ).@count == 0
+    </string>
+</dict>
 </dict></dict></plist>
