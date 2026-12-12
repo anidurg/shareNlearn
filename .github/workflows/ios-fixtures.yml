@@ -1,0 +1,28 @@
+name: Isolated iOS destination checks
+on:
+  push:
+    branches: [feature/ios-app]
+    paths: ['.github/workflows/ios-fixtures.yml', 'scripts/ios-fixtures.py']
+permissions:
+  contents: read
+concurrency: isolated-ios-fixtures
+jobs:
+  fixtures:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare generated files
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
+          ffmpeg -loglevel error -f lavfi -i color=c=blue:s=160x120:r=15 -t 1 -c:v libx264 /tmp/check.mp4
+          for ext in m4a mp3; do
+            ffmpeg -loglevel error -f lavfi -i sine=frequency=440:duration=1 /tmp/check.$ext
+          done
+          printf '%%PDF-1.4\n1 0 obj <</Type/Catalog/Pages 2 0 R>> endobj\n2 0 obj <</Type/Pages/Count 1/Kids[3 0 R]>> endobj\n3 0 obj <</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]>> endobj\ntrailer <</Root 1 0 R>>\n%%%%EOF\n' >/tmp/check.pdf
+      - name: Verify private destinations and member-scoped uploads
+        env:
+          IOS_TEST_EMAIL: ${{ secrets.IOS_TEST_EMAIL }}
+          IOS_TEST_PASSWORD: ${{ secrets.IOS_TEST_PASSWORD }}
+        run: python3 scripts/ios-fixtures.py

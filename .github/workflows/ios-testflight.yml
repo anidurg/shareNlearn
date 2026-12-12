@@ -1,0 +1,117 @@
+name: iOS TestFlight Build 18 internal assignment
+on:
+  push:
+    branches: [feature/ios-app]
+    paths: ['.github/workflows/ios-testflight.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  validate:
+    if: github.ref == 'refs/heads/feature/ios-app' && github.event_name == 'push' && github.event.head_commit.message == 'Upload and assign TestFlight Build 18 to Share & Learn Internal Testers' && github.run_attempt == 1
+    environment: ios-testflight
+    runs-on: macos-15
+    timeout-minutes: 35
+    steps:
+      - name: Verify source build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api repos/${{ github.repository }}/actions/runs/48993147852 | jq -e '.conclusion == "success" and .head_branch == "feature/ios-app" and .head_sha == "490568783c90c71d9dbb85666601650501d6c9a5" and .path == ".github/workflows/ios-signing.yml"' >/dev/null
+      - uses: actions/download-artifact@v4
+        with:
+          name: sharenlearn-ios-signed-test
+          run-id: 48993147852
+          github-token: ${{ github.token }}
+          path: signed
+      - name: Confirm signed artifact and assign processed Build 18 to internal testers
+        shell: bash
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          DIR=$(mktemp -d "$RUNNER_TEMP/testflight.XXXXXX")
+          trap 'rm -rf "$DIR"' EXIT
+          [[ "$ASC_KEY_ID" =~ ^[A-Z0-9]{10}$ ]]
+          [[ "$ASC_ISSUER_ID" =~ ^[0-9a-fA-F-]{36}$ ]]
+          mkdir "$DIR/keys"
+          printf '%s' "$ASC_PRIVATE_KEY" | base64 -D > "$DIR/keys/AuthKey_$ASC_KEY_ID.p8"
+          unset ASC_PRIVATE_KEY
+          openssl pkey -in "$DIR/keys/AuthKey_$ASC_KEY_ID.p8" -check -noout >/dev/null
+          test -s signed/ShareAndLearn.ipa
+          ditto -x -k signed/ShareAndLearn.ipa "$DIR/inspect"
+          APP="$DIR/inspect/Payload/App.app"
+          test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$APP/Info.plist")" = com.sharenlearn.app
+          test "$(/usr/libexec/PlistBuddy -c 'Print ITSAppUsesNonExemptEncryption' "$APP/Info.plist")" = false
+          codesign --verify --deep --strict "$APP"
+          test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$APP/Info.plist")" = "1.0"
+          test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleVersion' "$APP/Info.plist")" = "18"
+          echo "8030b6f332680fe8ed1659e67af0ee29f8802eee7012c0f4b959a6c8b9e2b919  signed/ShareAndLearn.ipa" | shasum -a 256 -c -
+          EXT="$APP/PlugIns/ShareExtension.appex"
+          codesign --verify --strict "$EXT"
+          test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$EXT/Info.plist")" = com.sharenlearn.app.ShareExtension
+          test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleVersion' "$EXT/Info.plist")" = "18"
+          export API_PRIVATE_KEYS_DIR="$DIR/keys"
+          xcrun altool --validate-app -f signed/ShareAndLearn.ipa -t ios --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
+          xcrun altool --upload-app -f signed/ShareAndLearn.ipa -t ios --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
+          node --input-type=module <<'NODE'
+          import {sign} from 'node:crypto';
+          import {readFileSync} from 'node:fs';
+          const {ASC_KEY_ID:kid, ASC_ISSUER_ID:iss, API_PRIVATE_KEYS_DIR:dir}=process.env;
+          const key=readFileSync(dir+'/AuthKey_'+kid+'.p8');
+          const encode=o=>Buffer.from(JSON.stringify(o)).toString('base64url');
+          async function api(path,body,method=body?'POST':'GET') {
+            const iat=Math.floor(Date.now()/1000)-5;
+            const data=encode({alg:'ES256',kid,typ:'JWT'})+'.'+encode({iss,iat,exp:iat+600,aud:'appstoreconnect-v1'});
+            const jwt=data+'.'+sign('sha256',Buffer.from(data),{key,dsaEncoding:'ieee-p1363'}).toString('base64url');
+            const r=await fetch('https://api.appstoreconnect.apple.com/v1/'+path,{
+              method,redirect:'error',signal:AbortSignal.timeout(30000),
+              headers:{Authorization:'Bearer '+jwt,'Content-Type':'application/json'},body:JSON.stringify(body)
+            });
+            if (!r.ok) {
+              const err=await r.json().catch(()=>({}));
+              throw Error(path.split('?')[0]+' HTTP '+r.status+' '+(err.errors?.[0]?.detail||err.errors?.[0]?.code||''));
+            }
+            return r.status===204 ? null : (await r.json()).data;
+          }
+          function one(items,label) {
+            if(items.length!==1) throw Error('Expected exactly one '+label);
+            return items[0];
+          }
+          const app=one(await api('apps?filter[bundleId]=com.sharenlearn.app'),'app');
+          const group=one((await api('apps/'+app.id+'/betaGroups?limit=200')).filter(g=>
+            g.attributes.isInternalGroup===true && g.attributes.name==='Share & Learn Internal Testers'),'internal group');
+          console.log('Verified internal group',group.attributes.name);
+          for(let i=0;i<40;i++){
+            const builds=await api('builds?filter[app]='+app.id+'&filter[version]=18&limit=200');
+            let build;
+            for (const item of builds) {
+              const train=await api('builds/'+item.id+'/preReleaseVersion');
+              if(train.attributes.version==='1.0' && train.attributes.platform==='IOS') build=item;
+            }
+            console.log('Build 18:',build?.attributes.processingState||'awaiting processing');
+            if(build && (build.attributes.expired || ['FAILED','INVALID'].includes(build.attributes.processingState))) throw Error('Build not eligible');
+            if(build?.attributes.processingState==='VALID'){
+              const state=async()=> {
+                const detail=await api('builds/'+build.id+'/buildBetaDetail');
+                console.log('Internal state:',detail.attributes.internalBuildState);
+                return detail.attributes.internalBuildState;
+              };
+              if(await state()==='MISSING_EXPORT_COMPLIANCE') throw Error('Apple did not accept the embedded declaration');
+              const assigned=async()=> (await api('betaGroups/'+group.id+'/builds?limit=200')).some(b=>b.id===build.id);
+              console.log('Automatic distribution:',group.attributes.hasAccessToAllBuilds);
+              if(!await assigned()){
+                await api('betaGroups/'+group.id+'/relationships/builds',{data:[{type:'builds',id:build.id}]});
+              }
+              if(!await assigned()){ await new Promise(resolve=>setTimeout(resolve,15000)); continue; }
+              console.log('Confirmed 1.0 (18) assignment to',group.attributes.name);
+              if(['IN_BETA_TESTING','READY_FOR_BETA_TESTING'].includes(await state())) process.exit(0);
+            }
+            await new Promise(resolve=>setTimeout(resolve,30000));
+          }
+          throw Error('Processing still pending');
+          NODE

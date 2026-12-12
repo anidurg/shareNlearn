@@ -369,7 +369,10 @@ export function IncomingShareScreen({
    * that hold no pictures are not on the list — the photo is the reason the app
    * was opened, and a content type that would silently drop it is not an answer.
    */
-  const offered = images.length > 0
+  const nativeImport = incoming?.url.startsWith("inbox:");
+  const offered = nativeImport
+    ? categories.filter(category => attachment && categoryTakesAttachment(category, attachment))
+    : images.length > 0
     ? categories.filter((category) => takesPhotos(category.itemType))
     : categories;
 
@@ -623,7 +626,7 @@ export function IncomingShareScreen({
               but nothing here would hold the file, so the screen says so rather
               than letting it be dropped silently on save. */}
           {attachment &&
-            offered.length > 0 &&
+            (nativeImport || offered.length > 0) &&
             !offered.some((category) => categoryTakesAttachment(category, attachment)) && (
               <p className="join-footnote">
                 Nothing {circle.name} has switched on asks for a file like this one, so it

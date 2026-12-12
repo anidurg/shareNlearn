@@ -1,7 +1,7 @@
 // netlify/functions/field-video.mts
 // Claim a short MP4 sent in chunks as an attachment to a category's video field.
 import type { Config } from "@netlify/functions";
-import { randomUUID } from "node:crypto";
+import { attachmentId } from "../lib/attachment-id.js";
 import { admittedUser } from "../lib/access.js";
 import {
   attachmentKeyFor,
@@ -44,7 +44,7 @@ export default async (req: Request) => {
   const tooFast = await throttleUpload(user, 0);
   if (tooFast) return tooFast;
 
-  const key = attachmentKeyFor(user, randomUUID());
+  const key = attachmentKeyFor(user, attachmentId(user.id, name, contentType, video));
   await attachmentStore().set(key, video.buffer as ArrayBuffer, {
     metadata: { contentType, name },
   });

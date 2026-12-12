@@ -1,3 +1,5 @@
+import { NativeVideoInbox, removeSavedImport } from "./components/NativeAuthCheckpoint";
+import { isNativeIOS } from "./ios";
 import { useEffect, useRef, useState } from "react";
 import type { Circle } from "./api";
 import type { ShareFlow } from "./categories";
@@ -293,9 +295,10 @@ export default function App() {
    * from a settled promise is harmless, and this component lives as long as the
    * page does anyway.
    */
+  const [inboxOpen, setInboxOpen] = useState(false);
   const mailboxRead = useRef(false);
   useEffect(() => {
-    if (mailboxRead.current) return;
+    if (isNativeIOS() || mailboxRead.current) return;
     mailboxRead.current = true;
     void pendingSharedPayload().then((payload) => {
       if (!payload) return;
@@ -709,6 +712,7 @@ export default function App() {
    * else, there being no payload to forget and nowhere they were not already.
    */
   function finishQuickShare(circleId?: number) {
+    if (sharingIn) removeSavedImport(incomingFiles[0]);
     const landing = sharingIn ? (circleId ?? shareCircle) : null;
     forgetIncomingShare();
     setIncoming(null);
@@ -753,6 +757,24 @@ export default function App() {
   return (
     <div className="page">
       <div className="grain" aria-hidden="true" />
+      {isNativeIOS() && user && !barred && !sharingIn && <>
+        <div className="join-actions">
+          <button type="button" className="btn" onClick={() => setInboxOpen(true)}>Shared files inbox</button>
+          <button type="button" className="btn-text" onClick={() => void logoutUser()}>Sign out</button>
+        </div>
+        {inboxOpen && <div className="modal-backdrop"><section className="modal" role="dialog" aria-label="Shared files">
+          <div className="modal-body">
+            <NativeVideoInbox onSelect={file => {
+              setIncoming(NO_SHARE);
+              setIncomingImages([]);
+              setIncomingFiles([file]);
+              setInboxOpen(false);
+              navigate("incoming");
+            }} />
+            <button className="btn" onClick={() => setInboxOpen(false)}>Close</button>
+          </div>
+        </section></div>}
+      </>}
       <header className="site-header">
         <div className="header-left">
           <button className="brand" onClick={() => navigate("circles")}>

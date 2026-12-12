@@ -1,6 +1,6 @@
 // netlify/functions/field-audio.mts
 import type { Config } from "@netlify/functions";
-import { randomUUID } from "node:crypto";
+import { attachmentId } from "../lib/attachment-id.js";
 import { admittedUser } from "../lib/access.js";
 import {
   attachmentKeyFor,
@@ -70,7 +70,7 @@ export default async (req: Request) => {
 
   const fallback = `recording${AUDIO_EXTENSIONS[upload.contentType] ?? ".mp3"}`;
   const name = attachmentNameOf(body.name, fallback);
-  const key = attachmentKeyFor(user, randomUUID());
+  const key = attachmentKeyFor(user, attachmentId(user.id, name, upload.contentType, audio));
 
   await attachmentStore().set(key, audio.buffer as ArrayBuffer, {
     metadata: { contentType: upload.contentType, name },
