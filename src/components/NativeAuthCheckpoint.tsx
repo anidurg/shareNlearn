@@ -1,3 +1,4 @@
+import { localImport, type InboxBridge, type PendingImport } from "../ios-inbox";
 import { type NativeAuth, adapter, isNativeIOS } from "../ios";
 import type { IncomingFile } from "../incoming-share";
 import { useEffect, useState, type FormEvent } from "react";
@@ -155,25 +156,6 @@ export function NativeVideoDetails({ video, onCancel, loadCircles = loadTestCirc
 }
 
 export function NativeVideoInbox({onSelect}: {onSelect(file: IncomingFile): void}) {
-  async function select(video: PendingVideo) {
-    if (previewing || !video.format) return;
-    setPreviewing(true);
-    setPreviewError("");
-    try {
-      const type = {mp3:"audio/mpeg", mp4:"video/mp4", m4a:"audio/mp4", pdf:"application/pdf"}[video.format];
-      const chunks: Blob[] = [];
-      for (let offset = 0; offset < video.size;) {
-        const {chunk} = await inboxPlugin().readImport({id:video.id, offset});
-        const bytes = Uint8Array.from(atob(chunk), c => c.charCodeAt(0));
-        if (!bytes.length || offset + bytes.length > video.size) throw new Error();
-        chunks.push(new Blob([bytes]));
-        offset += bytes.length;
-      }
-      const name = "WhatsApp-" + video.id.slice(0,8) + "." + video.format;
-      onSelect({url:"inbox:" + video.id, name, type, file:new File(chunks, name, {type})});
-    } catch { setPreviewError("Unable to open this file. Please try again."); }
-    finally { setPreviewing(false); }
-  }
   const [previewing, setPreviewing] = useState(false);
   const [previewError, setPreviewError] = useState("");
   async function preview(id: string) {
@@ -190,8 +172,8 @@ export function NativeVideoInbox({onSelect}: {onSelect(file: IncomingFile): void
     } catch { setPreviewError("Unable to preview this recording."); }
     finally { setPreviewing(false); }
   }
-  const [videos, setVideos] = useState<PendingVideo[]>([]);
-  const [status, setStatus] = useState("Checking incoming recordings…");
+  const [videos, setVideos] = useState<PendingImport[]>([]);
+  const [status, setStatus] = useState("Checking shared files…");
   useEffect(() => {
     let active = true;
     let generation = 0;
@@ -199,10 +181,7 @@ export function NativeVideoInbox({onSelect}: {onSelect(file: IncomingFile): void
       const current = ++generation;
       try {
         if (!isNativeIOS()) throw new Error();
-        const bridge = (window as Window & { Capacitor?: {
-          Plugins?: { NativeSession?: { listPendingVideos(): Promise<{ videos: PendingVideo[] }> } }
-        } }).Capacitor;
-        const result = await bridge?.Plugins?.NativeSession?.listPendingVideos();
+        const result = await inboxPlugin().listPendingVideos();
         if (!result || !Array.isArray(result.videos)) throw new Error();
         if (active && current === generation) {
           setVideos(result.videos);
@@ -228,23 +207,20 @@ export function NativeVideoInbox({onSelect}: {onSelect(file: IncomingFile): void
     };
   }, []);
 
-  return <section aria-label="Incoming videos">
+  return <section aria-label="Shared files">
     <h3>Incoming files</h3>
     {status && <p>{status}</p>}
     {videos.length > 0 && <ul>{videos.map((video, index) =>
-      <li key={video.id}>{video.format === "pdf" ? "PDF document" : video.format === "m4a" ? "Audio (M4A)" : video.format === "mp3" ? "Audio (MP3)" : "Video"} {index + 1} — {(video.size / (1024 * 1024)).toFixed(2)} MB <button type="button" className="btn" disabled={previewing} onClick={() => void preview(video.id)}>Preview</button> <button type="button" className="btn" disabled={previewing} onClick={() => void select(video)}>Upload and add details</button></li>
+      <li key={video.id}>{video.format === "pdf" ? "PDF document" : video.format === "m4a" ? "Audio (M4A)" : video.format === "mp3" ? "Audio (MP3)" : "Video"} {index + 1} — {(video.size / (1024 * 1024)).toFixed(2)} MB <button type="button" className="btn" disabled={previewing} onClick={() => void preview(video.id)}>Preview</button> <button type="button" className="btn" disabled={previewing} onClick={() => onSelect(localImport(video, inboxPlugin()))}>Add details</button></li>
     )}</ul>}
     {previewError && <p className="form-error">{previewError}</p>}
-    <p>Use test files only. Choosing Upload sends the file to test storage. Only saving the form shares it with a circle.</p>
+    <p>Choose a file to add details. Nothing uploads until you tap Upload file.</p>
   </section>;
 }
 
-function inboxPlugin() {
+export function inboxPlugin(): InboxBridge {
   if (!isNativeIOS()) throw new Error();
-  return (window as unknown as {Capacitor:{Plugins:{NativeSession:{
-    readImport(input:{id:string;offset:number}):Promise<{chunk:string}>;
-    removeImport(input:{id:string}):Promise<void>;
-  }}}}).Capacitor.Plugins.NativeSession;
+  return (window as unknown as {Capacitor:{Plugins:{NativeSession:InboxBridge}}}).Capacitor.Plugins.NativeSession;
 }
 
 export function removeSavedImport(file?: IncomingFile) {

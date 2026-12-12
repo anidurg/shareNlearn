@@ -45,3 +45,51 @@ test("diagnostics remain read-only", async () => {
     await assert.rejects(nativeApiRequest(http,origin,path,"test",{method:"POST"}), /method/);
   }
 });
+
+import {localImport, watchImports} from "../src/ios-inbox.ts";
+const tick = () => new Promise(resolve => setImmediate(resolve));
+test("inbox handles launch, foreground and dismissal without reopening a draft", async () => {
+  const events = new EventTarget();
+  const visibility = Object.assign(new EventTarget(), {visibilityState: "visible"});
+  let files = [{id:"first"}, {id:"second"}];
+  const shown = [];
+  const stop = watchImports(events, visibility, async () => files, new Set(),
+    items => shown.push(items.map(item => item.id)), assert.fail);
+  await tick();
+  assert.deepEqual(shown, [["first","second"]]);
+  events.dispatchEvent(new Event("focus"));
+  await tick();
+  assert.equal(shown.length, 1);
+  files = [...files,{id:"audio"}];
+  visibility.visibilityState = "hidden";
+  visibility.dispatchEvent(new Event("visibilitychange"));
+  await tick();
+  assert.equal(shown.length, 1);
+  visibility.visibilityState = "visible";
+  events.dispatchEvent(new Event("ios-active"));
+  visibility.dispatchEvent(new Event("visibilitychange"));
+  await tick();
+  assert.deepEqual(shown[1], ["audio"]);
+  assert.equal(shown.length, 2);
+  files = [{id:"late"}];
+  events.dispatchEvent(new Event("focus"));
+  stop();
+  await tick();
+  assert.equal(shown.length, 2);
+});
+test("all four details screens use local metadata until the user requests upload", async () => {
+  for (const format of ["mp3","m4a","pdf","mp4"]) {
+    let reads = 0;
+    const incoming = localImport({id:"abc",format,size:3},{
+      async readImport({offset}) { reads++; return {chunk: offset ? "Aw==" : "AQI="}; },
+      async previewPendingVideo({id}) { assert.equal(id,"abc"); },
+    });
+    assert.equal(incoming.file.size,3);
+    await incoming.preview();
+    assert.equal(reads,0);
+    const file = await incoming.loadFile();
+    assert.equal(file.name,"WhatsApp-abc."+format);
+    assert.deepEqual([...new Uint8Array(await file.arrayBuffer())],[1,2,3]);
+    assert.equal(reads,2);
+  }
+});

@@ -7218,3 +7218,9 @@ button.field-file-link {
 .visitor-feature p { margin: 0; line-height: 1.5; color: #52617a; }
 .visitor-invitation { margin-top: 1.25rem; font-size: .9rem; }
 @media (max-width: 600px) { .visitor-features { grid-template-columns: 1fr; gap: .75rem; } .visitor-feature { padding: 1rem; } }
+
+.ios-inbox-bar {
+  padding: calc(env(safe-area-inset-top, 0px) + 0.75rem) 1rem 0;
+  justify-content: space-between;
+  margin-bottom: 0.5rem;
+}

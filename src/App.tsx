@@ -1,4 +1,5 @@
-import { NativeVideoInbox, removeSavedImport } from "./components/NativeAuthCheckpoint";
+import { localImport, watchImports } from "./ios-inbox";
+import { inboxPlugin, NativeVideoInbox, removeSavedImport } from "./components/NativeAuthCheckpoint";
 import { isNativeIOS } from "./ios";
 import { useEffect, useRef, useState } from "react";
 import type { Circle } from "./api";
@@ -295,7 +296,6 @@ export default function App() {
    * from a settled promise is harmless, and this component lives as long as the
    * page does anyway.
    */
-  const [inboxOpen, setInboxOpen] = useState(false);
   const mailboxRead = useRef(false);
   useEffect(() => {
     if (isNativeIOS() || mailboxRead.current) return;
@@ -367,6 +367,34 @@ export default function App() {
     route.tab !== "profile" &&
     route.tab !== "library" &&
     route.tab !== "about";
+
+  const [inboxOpen, setInboxOpen] = useState(false);
+  const seenImports = useRef(new Set<string>());
+  const [inboxError, setInboxError] = useState(false);
+  const nativeSession = isNativeIOS() && ready && !!user && !barred;
+  const canCheckInbox = nativeSession && !held && !joining && !viewingShare && !quickShare &&
+    !inboxOpen && (!sharingIn || incomingFiles.length === 0);
+
+  function openImport(file: IncomingFile) {
+    setIncoming(NO_SHARE);
+    setIncomingImages([]);
+    setIncomingFiles([file]);
+    setInboxOpen(false);
+    window.location.hash = "#/incoming";
+    window.scrollTo(0, 0);
+  }
+
+  useEffect(() => {
+    if (!canCheckInbox) return;
+    return watchImports(window, document, async () => {
+      const { videos } = await inboxPlugin().listPendingVideos();
+      return videos;
+    }, seenImports.current, fresh => {
+      setInboxError(false);
+      if (fresh.length === 1) openImport(localImport(fresh[0], inboxPlugin()));
+      else setInboxOpen(true);
+    }, () => setInboxError(true));
+  }, [canCheckInbox, userId]);
 
   /** Songs, recipes and remedies each open one item at `#/<tab>/<id>`. */
   const detailId =
@@ -757,20 +785,15 @@ export default function App() {
   return (
     <div className="page">
       <div className="grain" aria-hidden="true" />
-      {isNativeIOS() && user && !barred && !sharingIn && <>
-        <div className="join-actions">
-          <button type="button" className="btn" onClick={() => setInboxOpen(true)}>Shared files inbox</button>
+      {nativeSession && (!sharingIn || !incomingFiles.length || held) && <>
+        <div className="join-actions ios-inbox-bar">
+          <button type="button" className="btn btn-primary" onClick={() => {setInboxError(false); setInboxOpen(true);}}>Shared files inbox</button>
           <button type="button" className="btn-text" onClick={() => void logoutUser()}>Sign out</button>
         </div>
+        {inboxError && <p role="alert">Unable to check shared files. Open the inbox to retry.</p>}
         {inboxOpen && <div className="modal-backdrop"><section className="modal" role="dialog" aria-label="Shared files">
           <div className="modal-body">
-            <NativeVideoInbox onSelect={file => {
-              setIncoming(NO_SHARE);
-              setIncomingImages([]);
-              setIncomingFiles([file]);
-              setInboxOpen(false);
-              navigate("incoming");
-            }} />
+            <NativeVideoInbox onSelect={openImport} />
             <button className="btn" onClick={() => setInboxOpen(false)}>Close</button>
           </div>
         </section></div>}
@@ -948,7 +971,7 @@ export default function App() {
             account and a member with no circle have nowhere to put a share, and
             read the door instead. */}
         {!barred && !held && sharingIn && (
-          <IncomingShareScreen
+          <IncomingShareScreen key={incomingFiles[0]?.url ?? "empty"}
             /* Nothing stashed still draws the screen, rather than a blank page:
                a member on iOS or in any browser without an installed PWA reaches
                it with empty hands, and its fields are where they paste the link

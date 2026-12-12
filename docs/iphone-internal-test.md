@@ -14,8 +14,8 @@ Record the iPhone model, iOS and WhatsApp versions, network, time, and TestFligh
 Repeat the entire flow for each row below. Start with small, valid files. Use actual MP3 and M4A attachments, since a WhatsApp voice note may use a different format.
 
 1. In WhatsApp open or select one attachment. Use Share, or Forward then the iOS share icon. Select Share & Learn under More if necessary. Do not save to Files first.
-2. Confirm the extension acknowledges the import. Tap Done, open Share & Learn, and select Shared files inbox. Verify one item and preview it.
-3. Tap Upload and add details. Choose the private circle, folder and compatible category. Enter a unique title and a Kannada note such as ಕನ್ನಡ. Confirm the correct attachment is present before saving.
+2. Confirm the extension acknowledges the import. Tap Done, open Share & Learn and sign in if needed. Expect Add details automatically for one new file, or choose Add details from the list for several. Preview it. Tap Not now and verify you can reopen it from Shared files inbox. Repeat with the app already running.
+3. Enter a unique title and a Kannada note such as ಕನ್ನಡ. Choose the private circle and folder, then tap Upload file and pick a compatible category. Confirm the correct attachment is present before saving.
 4. Save once. Check the folder and recent shares for one post. Confirm the pending inbox entry clears. Relaunch and open the saved attachment from the post. Verify the title and Kannada text survive.
 
 | File | Inbox preview | Saved and reopened | Playback or viewing checks |

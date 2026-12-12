@@ -159,13 +159,15 @@ export interface IncomingImage {
  * nothing to anybody but this origin's Cache Storage, and only until the next
  * share replaces it.
  */
-export interface IncomingFile {
+export type IncomingFile = {
   /** Its address inside the mailbox, which is also its identity while it waits. */
   url: string;
   name: string;
   type: string;
-  file: File;
-}
+} & (
+  | { file: File; loadFile?: never; preview?: never }
+  | { file: Pick<File, "name" | "type" | "size">; loadFile(): Promise<File>; preview(): Promise<void> }
+);
 
 /**
  * Everything one arrival handed over: the three strings, any pictures, and any

@@ -72,6 +72,18 @@ if (plugin) {
       }
       stage = "upload fixture";
       const {id} = await plugin.seedUploadTestVideo();
+      // Simulate a return from WhatsApp while the signed-in app is open.
+      window.dispatchEvent(new Event("ios-active"));
+      const incoming = await wait(() => document.querySelector(".incoming-screen"));
+      if (!incoming.textContent.includes("Add details") || !incoming.textContent.includes(id.slice(0,8))) throw new Error();
+      const button = label => [...incoming.querySelectorAll("button")].find(b => b.textContent === label);
+      await wait(() => button("Upload file"));
+      if (!button("Preview") || !button("Not now")) throw new Error();
+      button("Not now").click();
+      await wait(signedIn);
+      window.dispatchEvent(new Event("ios-active"));
+      await new Promise(resolve => setTimeout(resolve, 500));
+      if (document.querySelector(".incoming-screen")) throw new Error();
       const details = {id,circle:"test-music",category:"music-songs",folder:"music-lessons",title:"Generated simulator fixture",note:"Synthetic MP4"};
       stage = "upload invalid destination";
       let rejected = false;

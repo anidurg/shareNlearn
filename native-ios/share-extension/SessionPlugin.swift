@@ -537,7 +537,13 @@ public class SessionPlugin: CAPPlugin, CAPBridgedPlugin, ASWebAuthenticationPres
     @objc func listPendingVideos(_ call: CAPPluginCall) {
         guard requireLocalApp(call) else { return }
         do {
-            let videos: [[String: Any]] = try InboxViewController.pendingVideos().map { url in
+            guard let directory = uploadDirectory() else { throw CocoaError(.fileReadNoPermission) }
+            let pending = try InboxViewController.pendingVideos(in: directory)
+            let videos: [[String: Any]] = try pending.sorted {
+                let first = try $0.resourceValues(forKeys: [.creationDateKey]).creationDate ?? .distantPast
+                let second = try $1.resourceValues(forKeys: [.creationDateKey]).creationDate ?? .distantPast
+                return first > second
+            }.map { url in
                 let values = try url.resourceValues(forKeys: [.fileSizeKey])
                 guard let size = values.fileSize else { throw CocoaError(.fileReadUnknown) }
                 return ["id": url.deletingPathExtension().lastPathComponent, "size": size, "format": url.pathExtension]
@@ -592,5 +598,11 @@ public class SessionPlugin: CAPPlugin, CAPBridgedPlugin, ASWebAuthenticationPres
 class SessionBridgeViewController: CAPBridgeViewController {
     override func capacitorDidLoad() {
         bridge?.registerPluginInstance(SessionPlugin())
+        NotificationCenter.default.addObserver(self, selector: #selector(refreshSharedFiles),
+                                               name: UIApplication.didBecomeActiveNotification, object: nil)
+    }
+
+    @objc private func refreshSharedFiles() {
+        bridge?.triggerWindowJSEvent(eventName: "ios-active")
     }
 }

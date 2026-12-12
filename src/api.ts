@@ -3972,7 +3972,7 @@ export function fieldFileAccept(types: readonly FieldFileType[]): string {
  * often enough that either alone is not enough. Null for anything that is
  * neither, which is the refusal.
  */
-export function fieldFileTypeOf(file: File): FieldFileType | null {
+export function fieldFileTypeOf(file: Pick<File, "name" | "type">): FieldFileType | null {
   const declared = (file.type || "").split(";")[0].trim().toLowerCase();
   const byType = FIELD_FILE_TYPE_OPTIONS.find((option) => option.mediaTypes.includes(declared));
   if (byType) return byType.id;
