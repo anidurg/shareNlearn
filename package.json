@@ -14,23 +14,30 @@
     "@netlify/database": "latest",
     "@netlify/functions": "^2.8.2",
     "@netlify/identity": "^1.0.1",
-    "@netlify/vite-plugin": "^2.12.9",
     "drizzle-orm": "beta",
     "pdfjs-dist": "^4.10.38",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
   },
   "devDependencies": {
+    "@netlify/vite-plugin": "^3.2.0",
+    "@types/node": "^22.20.8",
     "@types/react": "^18.3.12",
     "@types/react-dom": "^18.3.1",
-    "@vitejs/plugin-react": "^4.3.3",
+    "@vitejs/plugin-react": "^6.3.1",
     "drizzle-kit": "beta",
+    "esbuild": "^0.28.1",
     "typescript": "^5.6.3",
-    "vite": "^5.4.11"
+    "vite": "^8.4.2"
   },
   "allowScripts": {
     "esbuild@0.28.1": true,
     "esbuild@0.21.5": true,
     "sharp@0.34.5": true
+  },
+  "overrides": {
+    "tar": "8.1.7",
+    "glob": "15.0.3",
+    "minimatch": "11.0.12"
   }
 }
