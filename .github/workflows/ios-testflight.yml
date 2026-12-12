@@ -1,4 +1,4 @@
-name: iOS TestFlight Build 16 upload
+name: iOS TestFlight Build 16 internal assignment
 on:
   push:
     branches: [feature/ios-app]
@@ -8,7 +8,7 @@ permissions:
   actions: read
 jobs:
   validate:
-    if: github.ref == 'refs/heads/feature/ios-app' && github.event_name == 'push' && github.event.head_commit.message == 'Authorize TestFlight upload of Build 16 from run 48902240844' && github.run_attempt == 1
+    if: github.ref == 'refs/heads/feature/ios-app' && github.event_name == 'push' && github.event.head_commit.message == 'Assign validated TestFlight Build 16 to Share & Learn Internal Testers' && github.run_attempt == 1
     environment: ios-testflight
     runs-on: macos-15
     timeout-minutes: 35
@@ -25,7 +25,7 @@ jobs:
           run-id: 48902240844
           github-token: ${{ github.token }}
           path: signed
-      - name: Verify package, validate and upload Build 16 to Apple
+      - name: Confirm signed artifact and assign processed Build 16 to internal testers
         shell: bash
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
@@ -55,10 +55,6 @@ jobs:
           test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$EXT/Info.plist")" = com.sharenlearn.app.ShareExtension
           test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleVersion' "$EXT/Info.plist")" = "16"
           export API_PRIVATE_KEYS_DIR="$DIR/keys"
-          xcrun altool --validate-app -f signed/ShareAndLearn.ipa -t ios --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
-          echo "Apple validation completed; uploading verified Build 16"
-          xcrun altool --upload-app -f signed/ShareAndLearn.ipa -t ios --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
-          echo "Build 16 upload accepted by Apple; processing may still be pending"
           node --input-type=module <<'NODE'
           import {sign} from 'node:crypto';
           import {readFileSync} from 'node:fs';
@@ -75,7 +71,7 @@ jobs:
             });
             if (!r.ok) {
               const err=await r.json().catch(()=>({}));
-              throw Error(path.split('/')[0]+' HTTP '+r.status+' '+(err.errors?.[0]?.code||''));
+              throw Error(path.split('?')[0]+' HTTP '+r.status+' '+(err.errors?.[0]?.detail||err.errors?.[0]?.code||''));
             }
             return r.status===204 ? null : (await r.json()).data;
           }
@@ -97,14 +93,19 @@ jobs:
             console.log('Build 16:',build?.attributes.processingState||'awaiting processing');
             if(build && (build.attributes.expired || ['FAILED','INVALID'].includes(build.attributes.processingState))) throw Error('Build not eligible');
             if(build?.attributes.processingState==='VALID'){
-              const assigned=async()=> (await api('builds/'+build.id+'/betaGroups?limit=200')).some(g=>g.id===group.id);
+              const state=async()=> {
+                const detail=await api('builds/'+build.id+'/buildBetaDetail');
+                console.log('Internal state:',detail.attributes.internalBuildState);
+              };
+              await state();
+              const assigned=async()=> (await api('betaGroups/'+group.id+'/builds?limit=200')).some(b=>b.id===build.id);
+              console.log('Automatic distribution:',group.attributes.hasAccessToAllBuilds);
               if(!await assigned()){
                 await api('betaGroups/'+group.id+'/relationships/builds',{data:[{type:'builds',id:build.id}]});
               }
               if(!await assigned()) throw Error('Group membership unconfirmed');
               console.log('Confirmed 1.0 (16) assignment to',group.attributes.name);
-              const detail=await api('builds/'+build.id+'/buildBetaDetail');
-              console.log('Internal state:',detail.attributes.internalBuildState);
+              await state();
               process.exit(0);
             }
             await new Promise(resolve=>setTimeout(resolve,30000));
