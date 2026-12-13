@@ -410,7 +410,7 @@ export function IncomingShareScreen({
   return (
     <section className="incoming-screen">
       <p className="join-eyebrow">Shared with Share &amp; Learn</p>
-      <h1 className="join-title">{nativeImport ? "Add details" : "Keep this in a circle"}</h1>
+      <h1 className="join-title">{nativeImport ? "Add details" : "Share with a circle"}</h1>
       {nativeImport && incoming && <>
         <p className="file-chosen">{incoming.name} · {formatBytes(incoming.file.size)}</p>
         <div className="join-actions">

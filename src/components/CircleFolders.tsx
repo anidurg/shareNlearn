@@ -553,7 +553,7 @@ export function FolderPage({
             </div>
           ) : (
             <p className="muted">
-              No subfolders here. Add one from Manage folders to break this folder up.
+              No subfolders. Select Manage folders to add one.
             </p>
           )}
         </section>

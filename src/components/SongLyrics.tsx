@@ -68,7 +68,6 @@ export function SongLyrics({
   // Audio-only songs are complete as they are; lyrics remain optional under Edit.
   if (!song.lyrics?.trim()) return null;
 
-  const offered = offeredScripts(song);
 
   return (
     <div className="lyrics-block">
@@ -81,7 +80,7 @@ export function SongLyrics({
         onClick={() => setOpen((was) => !was)}
       >
         <span aria-hidden="true">{open ? "▾" : "▸"}</span>
-        <span className="details-toggle-label">Details</span>
+        <span className="details-toggle-label">Lyrics</span>
 
       </button>
 
@@ -116,7 +115,7 @@ export function SongLyricsPanel({
   return (
     <section className="lyrics-panel">
       <h2 className="section-title">Lyrics</h2>
-      <LyricsReading song={song} store={store} detail />
+      <LyricsReading song={song} store={store} />
     </section>
   );
 }
@@ -146,12 +145,9 @@ export function SongLyricsPanel({
 function LyricsReading({
   song,
   store,
-  detail = false,
 }: {
   song: Song;
   store: ShareAndLearn;
-  /** The song's own page, which words things a little more fully than a card can. */
-  detail?: boolean;
 }) {
   /** Which script the area is showing. Null is the original, and is where it opens. */
   const [script, setScript] = useState<LyricScript | null>(null);
@@ -174,7 +170,6 @@ function LyricsReading({
   // that somehow has no body: the one thing this area must never be is empty.
   const words = song.lyrics ?? "";
   const body = script ? shown?.body ?? words : words;
-  const scheme = ROMAN_SCHEME_OPTIONS.find((option) => option.id === song.lyricsScheme);
 
   async function choose(option: LyricScript | null) {
     setError(null);
@@ -209,9 +204,6 @@ function LyricsReading({
 
   return (
     <>
-      {/* The card has no heading over this; the song's own page has an <h2>. */}
-      {!detail && <p className="lyrics-label">Lyrics</p>}
-
       {/* One row, Original first, and nothing above it saying what a row of script
           names obviously is. Absent altogether when there is nothing to switch to —
           a tab bar of one is a decoration. */}
@@ -234,32 +226,13 @@ function LyricsReading({
               onClick={() => choose(option.id)}
               aria-pressed={script === option.id}
               aria-label={option.label}
-              title={option.note}
+              title={option.label}
             >
               {tabText(option)}
             </button>
           ))}
         </div>
       )}
-
-      {/* Which of them is on screen, in words: the native name on a tab is what a
-          reader of that script looks for, and this is where everybody else finds out
-          what they are looking at. */}
-      <p className="lyrics-meta">
-        {chosen ? (
-          <span>
-            {chosen.note}
-          </span>
-        ) : (
-          <>
-            <span>
-              Original lyrics · {song.memberName}
-              {detail && scheme ? `, in ${scheme.short}` : ""}
-            </span>
-            {song.lyricsLanguage && <span className="tag">{song.lyricsLanguage}</span>}
-          </>
-        )}
-      </p>
 
       {/* The one area, whatever is selected. A conversion in flight says so here rather
           than swapping the words out for a spinner somewhere else. */}
@@ -499,7 +472,7 @@ function LyricScriptField({
       </label>
       <label>
         <input type="radio" checked={wanted} onChange={() => setWanted(true)} />
-        <span>Include other scripts</span>
+        <span>Enable transliteration</span>
       </label>
 
       {wanted && (

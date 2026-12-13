@@ -997,7 +997,7 @@ export function CircleFeedList({
           const action = entryAction(entry);
           const open = action === "play" ? playing === entry.id : reading === entry.key;
           return (
-            <li className="feed-row" key={entry.key}>
+            <li className={song?.lyrics?.trim() ? "feed-row feed-song" : "feed-row"} key={entry.key}>
               <span className="feed-glyph" aria-hidden="true">
                 {entry.glyph}
               </span>
@@ -1022,7 +1022,7 @@ export function CircleFeedList({
                     autoPlay
                     className="card-audio"
                     src={audioUrl(entry.id, entry.audioKey)}
-                    onError={() => onError("That recording could not be played.")}
+                    onError={() => onError("Unable to play the recording.")}
                   />
                 )}
                 {/* The words, behind their own Details link — which is also how a

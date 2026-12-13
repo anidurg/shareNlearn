@@ -109,7 +109,7 @@ export function ScriptPicker({
           </li>
         ))}
         {shown.length === 0 && (
-          <li className="script-picker-empty">No script here goes by that name.</li>
+          <li className="script-picker-empty">No matching scripts.</li>
         )}
       </ul>
     </div>

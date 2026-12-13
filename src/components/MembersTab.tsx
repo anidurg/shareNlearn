@@ -220,12 +220,12 @@ export function MembersTab({
           )}
 
           {roll && roll.length > 0 && shared.length === 0 && (
-            <p className="muted">Nobody here matches “{query.trim()}”.</p>
+            <p className="muted">No members match “{query.trim()}”.</p>
           )}
 
           {roll && roll.length === 0 && (
             <p className="muted">
-              Nobody else is in your circles yet. Invite somebody, and they are here.
+              No other members in your circles.
             </p>
           )}
 
@@ -300,7 +300,7 @@ export function MembersTab({
           </h2>
           {requests.length === 0 ? (
             <p className="muted">
-              Nobody is waiting. When somebody asks to join {currentCircle.name}, they appear here.
+              No pending requests for {currentCircle.name}.
             </p>
           ) : (
             <ul className="pending-list">
@@ -388,7 +388,7 @@ export function MembersTab({
         )}
 
         {detail && detail.members.length > 0 && members.length === 0 && (
-          <p className="muted">Nobody here matches “{query.trim()}”.</p>
+          <p className="muted">No members match “{query.trim()}”.</p>
         )}
 
         <ul className="member-list">

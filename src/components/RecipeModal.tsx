@@ -132,7 +132,7 @@ export function RecipeModal({
 
   return (
     <Modal
-      eyebrow={recipe ? "Your recipe" : "Add to the kitchen"}
+      eyebrow="Recipes"
       title={recipe ? "Edit recipe" : "Add a recipe"}
       onClose={onClose}
       busy={busy}

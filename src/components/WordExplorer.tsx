@@ -405,7 +405,7 @@ function LanguageConnections({
           value={language}
           onChange={setLanguage}
           emptyLabel="Pick a language"
-          placeholder="Which language?"
+          placeholder="Language"
           required
         />
         <label className="field">

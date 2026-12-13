@@ -119,7 +119,7 @@ export function RemedyModal({
 
   return (
     <Modal
-      eyebrow={remedy ? "Your remedy" : "Passed down to you"}
+      eyebrow="Traditional remedies"
       title={remedy ? "Edit remedy" : "Share a traditional remedy"}
       onClose={onClose}
       busy={busy}

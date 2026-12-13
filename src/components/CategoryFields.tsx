@@ -314,7 +314,7 @@ function FieldInput({
         />
         <span>
           {field.label}
-          {field.required && <span className="field-required"> · needed</span>}
+          {field.required && <span className="field-required"> · Required</span>}
         </span>
         {field.hint && <span className="field-hint">{field.hint}</span>}
       </label>
@@ -340,7 +340,7 @@ function FieldInput({
       <fieldset className="field">
         <legend>
           {field.label}
-          {field.required && <span className="field-required"> · needed</span>}
+          {field.required && <span className="field-required"> · Required</span>}
         </legend>
         <div className="tick-choices">
           {offered.map((option) => {
@@ -380,7 +380,7 @@ function FieldInput({
     <label className="field">
       <span>
         {field.label}
-        {field.required && <span className="field-required"> · needed</span>}
+        {field.required && <span className="field-required"> · Required</span>}
       </span>
       {field.kind === "textarea" ? (
         <textarea
@@ -467,7 +467,7 @@ function VideoFieldInput({
   }
   return (
     <div className="field file-field">
-      <span className="field-label">{field.label}{field.required && " · needed"}</span>
+      <span className="field-label">{field.label}{field.required && " · Required"}</span>
       {chosen.map((file) => (
         <div key={file.key}>
           {isNativeIOS() ? <NativeAttachment file={file} /> : <video controls playsInline preload="metadata" src={file.url} style={{ maxWidth: "100%", maxHeight: 320 }} />}
@@ -475,9 +475,9 @@ function VideoFieldInput({
           <button type="button" disabled={busy} onClick={() => onChange(fieldFilesValue([]))}>Remove video</button>
         </div>
       ))}
-      <input type="file" accept="video/mp4,.mp4" disabled={busy}
+      <input type="file" aria-label={field.label} accept="video/mp4,.mp4" disabled={busy}
         onChange={(event) => { void take(event.target.files?.[0] ?? null); event.target.value = ""; }} />
-      <span className="field-hint">MP4 video, up to {formatBytes(MAX_VIDEO_BYTES)}. One video per field.</span>
+      <span className="field-hint">MP4 · Maximum {formatBytes(MAX_VIDEO_BYTES)}</span>
       {busy && <p>Uploading video…</p>}
       <ErrorLine message={error} />
     </div>
@@ -512,7 +512,7 @@ function FileFieldInput({
       const kept = field.multiple ? chosen : [];
       const taking = picked.slice(0, Math.max(ceiling - kept.length, 0));
       if (taking.length < picked.length) {
-        setError(`This field takes ${ceiling} file${ceiling === 1 ? "" : "s"}.`);
+        setError(`Select up to ${ceiling} file${ceiling === 1 ? "" : "s"}.`);
       }
       const added: FieldFile[] = [];
       for (const file of taking) {
@@ -538,7 +538,7 @@ function FileFieldInput({
     <div className="field file-field">
       <span className="field-label">
         {field.label}
-        {field.required && <span className="field-required"> · needed</span>}
+        {field.required && <span className="field-required"> · Required</span>}
       </span>
 
       {chosen.map((file) => (
@@ -577,17 +577,17 @@ function FileFieldInput({
           {busy
             ? "Uploading…"
             : chosen.length === 0
-              ? `+ Upload ${fieldFileTypesLabel(field.fileTypes)}`
+              ? `Upload ${fieldFileTypesLabel(field.fileTypes)}`
               : field.multiple
-                ? "+ Add another file"
+                ? "Add another file"
                 : "Choose a different file"}
         </button>
       )}
       <span className="field-hint">
         {field.hint ||
-          `${fieldFileTypesLabel(field.fileTypes)}, up to ${formatBytes(
+          `${fieldFileTypesLabel(field.fileTypes)} · Maximum ${formatBytes(
             field.maxBytes || MAX_FIELD_FILE_BYTES,
-          )}${field.multiple ? ` — as many as ${MAX_FILES_PER_FIELD}` : ""}.`}
+          )}${field.multiple ? ` per file · Up to ${MAX_FILES_PER_FIELD} files` : ""}.`}
       </span>
       <ErrorLine message={error} />
     </div>
@@ -656,7 +656,7 @@ function AudioFieldInput({
   async function take(picked: File | null) {
     if (!picked) return;
     if (picked.size > MAX_UPLOAD_BYTES) {
-      setError(`That file is ${formatBytes(picked.size)} — the ceiling is ${formatBytes(MAX_UPLOAD_BYTES)}.`);
+      setError(`Maximum file size: ${formatBytes(MAX_UPLOAD_BYTES)}.`);
       return;
     }
     if (picked.size === 0) {
@@ -683,7 +683,7 @@ function AudioFieldInput({
     <div className="field file-field">
       <span className="field-label">
         {field.label}
-        {field.required && <span className="field-required"> · needed</span>}
+        {field.required && <span className="field-required"> · Required</span>}
       </span>
 
       {chosen.map((file) => (
@@ -785,7 +785,7 @@ function AudioFieldInput({
 
       <span className="field-hint">
         {field.hint ||
-          `${mayRecord && mayUpload ? "Record it here or pick a file" : mayRecord ? "Recorded here on your device" : "MP3, M4A, WAV, FLAC, OGG or Opus"} — up to ${formatBytes(MAX_UPLOAD_BYTES)}.`}
+          `${mayRecord && mayUpload ? "Record or upload audio" : mayRecord ? "Record audio" : "MP3, M4A, WAV, FLAC, OGG or Opus"} · Maximum ${formatBytes(MAX_UPLOAD_BYTES)}`}
       </span>
 
       {busy && (

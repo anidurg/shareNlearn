@@ -389,7 +389,7 @@ export function SongModal({
 
   return (
     <Modal
-      eyebrow={editing ? "Your song" : "Sing it, share it, or write it down"}
+      eyebrow="Songs"
       title={editing ? "Edit song" : "Add a Song"}
       onClose={onClose}
       busy={busy}
@@ -472,7 +472,7 @@ export function SongModal({
                 disabled={busy}
               />
               <span className="field-hint">
-                MP3, M4A, WAV, FLAC, OGG or Opus — up to {formatBytes(MAX_UPLOAD_BYTES)}
+                MP3, M4A, WAV, FLAC, OGG or Opus · Maximum {formatBytes(MAX_UPLOAD_BYTES)}
                 {file && !busy ? ` · ${file.name} is ${formatBytes(file.size)}` : ""}
               </span>
             </label>
@@ -490,7 +490,7 @@ export function SongModal({
                 onClick={() => setShowEveryFile(true)}
                 disabled={busy}
               >
-                Song greyed out in Files? Show every file
+                Show all files
               </button>
             )}
           </>

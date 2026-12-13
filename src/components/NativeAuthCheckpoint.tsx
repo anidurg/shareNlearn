@@ -116,7 +116,7 @@ export function NativeVideoDetails({ video, onCancel, loadCircles = loadTestCirc
   }
   const complete = !!destination && categoryValid && folderValid && title.trim().length > 0;
   return <section aria-label="Video details">
-    <h3>Keep this in a circle</h3>
+    <h3>Share with a circle</h3>
     <p>{(video.size / (1024 * 1024)).toFixed(2)} MB · {(video.format ?? "mp4").toUpperCase()}</p>
     <p className="field-hint">Development preview: server-filtered synthetic memberships only.</p>
     <fieldset disabled={uploading || uploaded}>

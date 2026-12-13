@@ -79,7 +79,7 @@ export function PostTranslations({ post, store }: { post: Post; store: ShareAndL
             }
             onClick={() => choose(option.id)}
             aria-pressed={language === option.id}
-            title={option.note}
+            title={option.label}
             disabled={busy !== null}
           >
             {option.native} {option.label}
@@ -92,12 +92,8 @@ export function PostTranslations({ post, store }: { post: Post; store: ShareAndL
 
       {language && (
         <div className="translation-body">
-          <p className="translations-label">
-            {chosen?.label}
-            <span className="tag">{chosen?.note}</span>
-          </p>
           {busy === language ? (
-            <p className="muted">Writing it in {chosen?.label}…</p>
+            <p className="muted">Transliterating into {chosen?.label}…</p>
           ) : shown ? (
             shown.body.split(/\n{2,}/).map((paragraph, index) => (
               <p className="post-body" key={index}>
@@ -105,7 +101,7 @@ export function PostTranslations({ post, store }: { post: Post; store: ShareAndL
               </p>
             ))
           ) : (
-            !error && <p className="muted">Nothing came back for {chosen?.label}.</p>
+            !error && <p className="muted">Transliteration unavailable for {chosen?.label}.</p>
           )}
         </div>
       )}
@@ -151,7 +147,7 @@ export function TranslationField({
       </label>
       <label>
         <input type="radio" checked={wanted} onChange={() => setWanted(true)} />
-        <span>Include other scripts</span>
+        <span>Enable transliteration</span>
       </label>
 
       {wanted && (
@@ -164,7 +160,7 @@ export function TranslationField({
           />
 
           <span className="field-hint">
-            Readers can view the original text in each selected script. Transliteration preserves the language and does not provide a translation.
+            Transliteration changes the script and preserves the original language.
           </span>
         </div>
       )}

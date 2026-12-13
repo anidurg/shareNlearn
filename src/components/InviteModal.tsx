@@ -128,7 +128,7 @@ export function InviteModal({
   }
 
   return (
-    <Modal eyebrow="Invite a friend" title="Invite a member" onClose={onClose} busy={busy}>
+    <Modal eyebrow="Invitations" title="Invite a member" onClose={onClose} busy={busy}>
       <form onSubmit={handleSubmit}>
         {contacts.map((contact, index) => (
           <fieldset className="field invite-contact" key={index}>

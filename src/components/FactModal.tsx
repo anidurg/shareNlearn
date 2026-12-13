@@ -100,7 +100,7 @@ export function FactModal({
 
   return (
     <Modal
-      eyebrow="Did you know?"
+      eyebrow="Facts"
       title={fact ? "Edit fun fact" : "Add a fun fact"}
       onClose={onClose}
       busy={busy}

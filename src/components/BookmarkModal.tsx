@@ -99,7 +99,7 @@ export function BookmarkModal({
 
   return (
     <Modal
-      eyebrow="Worth passing on"
+      eyebrow="Bookmarks"
       title={bookmark ? "Edit bookmark" : "Add a bookmark"}
       onClose={onClose}
       busy={busy}
@@ -131,7 +131,7 @@ export function BookmarkModal({
             required
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            placeholder="What to call it"
+            placeholder="Enter a title"
           />
         </label>
         <label className="field">
