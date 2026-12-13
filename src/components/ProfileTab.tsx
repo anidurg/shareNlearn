@@ -56,9 +56,9 @@ export function ProfileTab({
     return (
       <>
         <TabHeader title="Profile" />
-        <EmptyState glyph="☺" title="You are not logged in">
+        <EmptyState glyph="☺" title="You are not signed in">
           <button className="btn-text" onClick={onNeedsLogin}>
-            Log in
+            Sign in
           </button>{" "}
           to share, save, and keep track of what you have added.
         </EmptyState>
@@ -83,14 +83,14 @@ export function ProfileTab({
     try {
       await logoutUser();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not log out.");
+      setError(err instanceof Error ? err.message : "Could not sign out.");
       setBusy(false);
     }
   }
 
   return (
     <>
-      <TabHeader title="Profile" subtitle="Your account and what you have added so far." />
+      <TabHeader title="Profile" subtitle="Manage your account and contributions." />
 
       <section className="profile-card">
         <p className="profile-avatar" aria-hidden="true">
@@ -130,7 +130,7 @@ export function ProfileTab({
         </div>
         <p className="card-meta">
           {shared === 0
-            ? "You have not shared anything yet — the group is waiting."
+            ? "No shared items yet."
             : `${shared} ${shared === 1 ? "thing" : "things"} shared in total.`}
         </p>
       </section>
@@ -146,16 +146,14 @@ export function ProfileTab({
           />
         </div>
         <p className="card-meta">
-          Removing something from your library never removes it for anyone else. Only the member who
-          shared an item can delete it for everyone.
+          Removing an item from your library does not affect other members.
         </p>
       </section>
 
       <section className="home-section">
         <h2 className="section-title">Friends you invited</h2>
         <p className="card-meta">
-          An invite is a link only you have. Send it however you like — whoever opens it can create
-          an account and join the group, and you both get a notification when they do.
+          Send an invitation link directly to the intended recipient. Both of you receive a notification when they join.
         </p>
         <button className="btn btn-primary" onClick={onInviteFriend}>
           Invite a friend
@@ -189,6 +187,14 @@ export function ProfileTab({
       <section className="home-section">
         <h2 className="section-title">The app on this device</h2>
         <InstallCard />
+        {store.access.role === "app_admin" && (
+          <details>
+            <summary>Build diagnostics</summary>
+            <p>Commit: {import.meta.env.VITE_BUILD_COMMIT}</p>
+            <p>Environment: {import.meta.env.VITE_BUILD_CONTEXT}</p>
+            <p>Built: {new Date(import.meta.env.VITE_BUILD_TIME).toLocaleString()}</p>
+          </details>
+        )}
       </section>
 
       <QuietList store={store} onError={setError} />
@@ -200,7 +206,7 @@ export function ProfileTab({
 
       <ErrorLine message={error} />
       <button className="btn btn-ghost" onClick={handleLogout} disabled={busy}>
-        {busy ? "Logging out…" : "Log out"}
+        {busy ? "Signing out…" : "Sign out"}
       </button>
     </>
   );
@@ -219,7 +225,7 @@ function InviteList({
   if (invites.length === 0) {
     return (
       <p className="card-meta">
-        You have not invited anyone yet. The group is more fun with one more person in it.
+        No invitations sent.
       </p>
     );
   }
@@ -356,7 +362,7 @@ function QuietList({
 
       <h3 className="subsection-title">Posts you hid ({store.hidden.length})</h3>
       {store.hidden.length === 0 ? (
-        <p className="muted">Nothing hidden. The ⋮ on a post is where you hide one.</p>
+        <p className="muted">No hidden posts. Use the post menu to hide a post.</p>
       ) : (
         <ul className="quiet-list">
           {store.hidden.map((row) => (
@@ -450,8 +456,7 @@ function AppAdminPanel({
         App admin <span className="tag tag-warn">Exceptional use</span>
       </h2>
       <p className="card-meta">
-        For abuse and technical support. Circles moderate their own posts, so nothing here removes
-        anybody&apos;s work — it only changes what an account may do.
+        Manage account access and support requests. Circle moderators manage individual posts.
       </p>
       <SearchField value={query} onChange={setQuery} placeholder="Find a member" />
       <ul className="admin-list">
@@ -639,8 +644,7 @@ function MemberBlocksPanel({
       </p>
       {blocks.outsideDefault && (
         <p className="card-meta warn-note">
-          They are not in the circle everybody starts in, which is why what they share may not
-          reach anybody. Opening the app again puts them back in it.
+          This member is missing from the default circle. Membership is restored the next time they open the app.
         </p>
       )}
       {blocks.uncircled.length > 0 && (
@@ -675,8 +679,7 @@ function MemberBlocksPanel({
         </ul>
       )}
       <p className="card-meta">
-        Whoever placed a block is told when it is lifted. The member it was placed on is not, since
-        they were never told it existed.
+        Only the member who created the block is notified when it is removed.
       </p>
     </div>
   );
@@ -792,8 +795,7 @@ function AdminCirclesPanel({
     <section className="home-section admin-panel">
       <h2 className="section-title">Circles in the group</h2>
       <p className="card-meta">
-        Circles look after themselves. This is for the two things they cannot: closing one nobody
-        is left to close, and putting a duplicated Discover back together.
+        Close inactive circles without administrators or consolidate duplicate Discover circles.
       </p>
       {strays.length > 0 && (
         <div className="admin-detail warn-note">
@@ -917,17 +919,14 @@ function SongScriptsPanel({
         Scripts for songs <span className="tag">App admin</span>
       </h2>
       <p className="card-meta">
-        The scripts a member can offer their lyrics in. Whoever shares a recording picks
-        from these, and readers see a link for each one they picked — the words
-        themselves are never copied or rewritten, only converted from the original when
-        somebody asks.
+        Select the scripts available for song transliteration. Members choose which scripts to offer. Original lyrics are preserved.
       </p>
 
       <ScriptPicker
         options={settings.catalogue}
         chosen={settings.scripts}
         onChange={(next) => save(next as LyricScript[])}
-        emptyNote="None switched on — songs are offered in no other script at all."
+        emptyNote="No scripts selected."
       />
 
       <p className="muted">
@@ -1034,7 +1033,7 @@ function AdminOrphansPanel({
     if (keys.length === 0) return;
     const sure = window.confirm(
       `Delete ${keys.length} ${keys.length === 1 ? "file" : "files"} from ${entry.label}? ` +
-        "The bytes go for good. Anything a share has since started using is skipped rather than deleted.",
+        "Files in use are skipped. Deletion is permanent.",
     );
     if (!sure) return;
 
@@ -1064,11 +1063,7 @@ function AdminOrphansPanel({
         Files nothing points at <span className="tag">App admin</span>
       </h2>
       <p className="card-meta">
-        A picture or a document is uploaded before the share it goes on is saved, so a form
-        somebody closed halfway leaves bytes behind that no post will ever name. Nothing
-        deletes them on its own: a listing gives no dates, so an upload from last month and
-        one still on its way look the same from here. This is the list, and the decision is
-        yours.
+        These uploads are not linked to saved posts. Review them before deletion, as some may belong to forms still in progress.
       </p>
 
       {!opened ? (
@@ -1248,10 +1243,7 @@ function AdminUsagePanel({
         What the app is costing <span className="tag">App managers</span>
       </h2>
       <p className="card-meta">
-        A month of what members actually did: the bytes their uploads arrived as, the bytes
-        those uploads have been served back as, and how often they asked the AI Gateway for
-        something. Nothing here changes an account — it is a reading, and the heaviest month
-        is the one worth reading.
+        Monthly uploads, downloads and AI requests by member. These figures do not affect account access.
       </p>
 
       {report && report.months.length > 0 && (

@@ -5,21 +5,18 @@
     "Learn"
   ],
   "keyMessage": [
-    "Share what you Learn!",
-    "Keep what you Share!"
+    "Connect, share and learn together."
   ],
   "problem": {
-    "main": "Have you ever remembered a song, video, picture, recipe or useful link you saw a few months ago — but couldn’t remember where you saw it or where you saved it? Then begins the frantic search through messages, social media, email, bookmarks and files.",
-    "prompt": "Sound familiar?",
-    "rescue": "Here comes Share & Learn to your rescue!"
+    "main": "Keep recordings, documents, recipes and links organized and easy to find.",
+    "prompt": "Choose what to keep private and what to share with a circle."
   },
   "flow": [],
   "why": {
-    "heading": "What is it?",
+    "heading": "Sharing and organizing content",
     "paragraphs": [
-      "Keep talking and sharing wherever you normally do.",
-      "When something is worth keeping, simply forward it to Share & Learn — an easy way to bring it along without interrupting what you’re doing.",
-      "Preserve it, organize it and find it again for yourself, or share it with a community when you choose."
+      "Send a supported file to Share & Learn from another app, or add content directly.",
+      "Review the details, select a circle and choose a folder before sharing."
     ]
   },
   "howItWorks": {
@@ -35,7 +32,7 @@
       },
       {
         "title": "Learn from each other",
-        "copy": "Keep discussions, experiences and tips with what was shared."
+        "copy": "Discuss each item in its comments section."
       },
       {
         "title": "Find it again",

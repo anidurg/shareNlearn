@@ -232,8 +232,7 @@ export function SharedItemScreen({
     return (
       <section className="shared-screen">
         <EmptyState glyph="🔗" title="This link is not available">
-          Whoever shared it may have made it private again, or taken it out of the circle. Ask them
-          for a fresh link.
+          This item may be private or no longer shared in the circle. Contact the author for access.
         </EmptyState>
         <button className="btn btn-ghost" onClick={onEnterApp}>
           Go to Share &amp; Learn
@@ -330,8 +329,7 @@ export function SharedItemScreen({
           <>
             <h2 className="shared-cta-title">Enjoyed this? There is a lot more of it.</h2>
             <p className="join-copy">
-              Share &amp; Learn is where a group keeps the things it enjoys — songs they recorded,
-              recipes worth cooking, books they finished, words worth knowing.
+              Share &amp; Learn helps members organize and share recordings, recipes, books and other resources.
             </p>
             {ready && !user && (
               <button className="btn btn-primary" onClick={logIn}>

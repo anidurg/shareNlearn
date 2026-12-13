@@ -854,7 +854,6 @@ canvas {
  * rendering are drawn the same way on purpose — one is not a footnote of the other —
  * and both keep their line breaks, which is why they are <pre> rather than <p>.
  */
-.lyrics-block,
 .discussion-block {
   margin-top: 0.6rem;
   padding: 0.75rem 0.9rem;
@@ -892,7 +891,6 @@ canvas {
   color: var(--ink-soft);
 }
 
-.lyrics-details,
 .discussion-details {
   margin-top: 0.7rem;
   padding-top: 0.7rem;
@@ -1006,10 +1004,10 @@ canvas {
 .lyrics-body {
   margin: 0.45rem 0 0;
   font-family: "Manrope", sans-serif;
-  font-size: 0.9rem;
-  line-height: 1.7;
+  font-size: clamp(1rem, 0.96rem + 0.25vw, 1.125rem);
+  line-height: 1.85;
   white-space: pre-wrap;
-  overflow-wrap: break-word;
+  overflow-wrap: anywhere;
   color: var(--ink);
 }
 
@@ -1827,11 +1825,8 @@ canvas {
  * asked for Details has already said the words are what they came for.
  */
 .lyrics-panel {
+  min-width: 0;
   margin: 1.2rem 0;
-  padding: 0.9rem 1.05rem;
-  border: 1px solid var(--line);
-  border-radius: 16px;
-  background: var(--surface-soft);
 }
 
 .lyrics-panel .section-title {
@@ -2638,6 +2633,9 @@ canvas {
 }
 
 .modal-backdrop {
+  /* Native file controls and fieldsets must not size the viewport grid. */
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   position: fixed;
   inset: 0;
   background: rgba(15, 23, 42, 0.55);
@@ -2659,6 +2657,9 @@ canvas {
 }
 
 .modal {
+  min-width: 0;
+  min-height: 0;
+  overflow-wrap: anywhere;
   position: relative;
   width: 100%;
   max-width: 420px;
@@ -2680,6 +2681,8 @@ canvas {
  * being clipped off the bottom of the dialog.
  */
 .modal-body {
+  min-width: 0;
+  min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
@@ -6409,10 +6412,8 @@ button.field-file-link {
   gap: 0.65rem;
 }
 
-.song-way .song-lyrics-settings {
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  padding: 0.9rem;
+.song-way .song-lyrics-settings:not([hidden]) {
+  padding-block-start: 0.5rem;
   width: 100%;
   box-sizing: border-box;
   display: flex;
@@ -7218,3 +7219,65 @@ button.field-file-link {
 .visitor-feature p { margin: 0; line-height: 1.5; color: #52617a; }
 .visitor-invitation { margin-top: 1.25rem; font-size: .9rem; }
 @media (max-width: 600px) { .visitor-features { grid-template-columns: 1fr; gap: .75rem; } .visitor-feature { padding: 1rem; } }
+
+/* Forms share a scrollable body. Keep intrinsic field widths inside its padding. */
+.modal-backdrop {
+  padding-inline: max(.75rem, env(safe-area-inset-left)) max(.75rem, env(safe-area-inset-right));
+}
+.modal :is(fieldset, legend, .field, .auth-form, .circle-choice-name, .script-picker, .field-row > *) {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+.modal :is(input, select, textarea, audio, video, button, legend, img) {
+  min-width: 0;
+  max-width: 100%;
+}
+.modal input[type="file"] { width: 100%; }
+.modal :is(button, legend, label, .field-hint) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.modal :is([type="radio"], [type="checkbox"]) { flex-shrink: 0; }
+.modal-title, .modal-eyebrow { padding-inline-end: 2rem; }
+.modal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .75rem;
+  justify-content: flex-end;
+  align-items: center;
+}
+.modal .visibility-picker legend, .experience-label, .modal-eyebrow {
+  color: var(--terracotta-deep);
+  letter-spacing: .04em;
+}
+.modal :focus-visible, .script-tab:focus-visible, .details-toggle:focus-visible {
+  outline: 2px solid var(--terracotta-deep);
+  outline-offset: 2px;
+}
+.lyrics-block { margin-top: .5rem; min-width: 0; }
+.lyrics-block .details-toggle { min-height: 44px; }
+.lyrics-view { margin-top: .75rem; }
+.script-tabs { margin-top: .25rem; padding: 3px; }
+.script-tabs .script-tab { min-height: 44px; flex: none; font-size: .95rem; }
+.lyrics-body { max-width: 100%; }
+@media (max-width: 720px), (pointer: coarse) and (max-width: 1024px) {
+  .modal { padding: 1.25rem 1rem 1rem; }
+  .modal-body { margin: 0 -1rem -1rem; padding: .25rem 1rem 1rem; }
+  .modal :is(input:not([type="radio"], [type="checkbox"]), select, textarea) { font-size: 1rem; }
+  .modal :is(.btn, .modal-close, .visibility-picker label, .script-picker-row) { min-height: 44px; }
+  .modal .modal-close { min-width: 44px; }
+  .modal .song-way { padding: 0; border: 0; margin: 0; }
+  .modal .visibility-picker { padding: .625rem .75rem; }
+  .feed-song { grid-template-columns: minmax(0, 1fr); padding-inline: .8rem; }
+  .feed-song > .feed-glyph { display: none; }
+  .feed-song .feed-body { grid-column: 1 / -1; }
+  .script-tabs .script-tab { padding-inline: .45rem; }
+  .tab-nav { padding-inline: max(.2rem, env(safe-area-inset-left)) max(.2rem, env(safe-area-inset-right)); }
+  html { scroll-padding-bottom: var(--tab-bar-space); }
+}
+/* Keep a readable header and an accessible scroll region on short screens. */
+.modal-eyebrow, .modal-title { flex: none; }
+@media (max-height: 480px) {
+  .modal { overflow-y: auto; }
+  .modal-body { flex: none; overflow: visible; }
+}

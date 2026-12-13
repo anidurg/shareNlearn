@@ -152,8 +152,7 @@ export function MoveToFolderModal({
         {here
           ? `“${item.title}” is in ${here.path.join(" › ")}.`
           : `“${item.title}” sits at the top of the circle.`}{" "}
-        Moving it changes where it is read and nothing else — the words, the
-        pictures and who it was shared with all stay as they are.
+        Moving this item preserves its content and sharing permissions.
       </p>
 
       <label className="field">

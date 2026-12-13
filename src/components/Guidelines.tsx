@@ -101,7 +101,7 @@ export function GuidelinesGate({
       await onAgree();
       onAgreed();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not record that just now.");
+      setError(err instanceof Error ? err.message : "Unable to save your response.");
       setBusy(false);
     }
   }
@@ -115,8 +115,7 @@ export function GuidelinesGate({
     >
       <form className="auth-form" onSubmit={handleSubmit}>
         <p className="form-note">
-          Everything shared here is read by people you know. These are the three things the group
-          asks of everybody — you are asked once, and then never again.
+          Review the community guidelines before sharing.
         </p>
         <GuidelinesList />
         <label className="guidelines-agree">

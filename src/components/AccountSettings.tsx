@@ -63,7 +63,7 @@ export function AccountSettings({ user }: { user: User }) {
     setNotice(null);
     const wanted = email.trim();
     if (panel === "email" && wanted.toLowerCase() === address.toLowerCase()) {
-      setError("That is already the address you log in with.");
+      setError("That is already the address you sign in with.");
       return;
     }
     if (panel === "password" && password !== confirm) {
@@ -78,11 +78,11 @@ export function AccountSettings({ user }: { user: User }) {
       if (panel === "email") {
         await updateUser({ email: wanted });
         setNotice(
-          `Check ${wanted} for a confirmation link. Until you open it you still log in with ${address}.`,
+          `Check ${wanted} for a confirmation link. Until you open it you still sign in with ${address}.`,
         );
       } else {
         await updateUser({ password });
-        setNotice("Your password has been changed. It is the one to use next time you log in.");
+        setNotice("Your password has been changed. It is the one to use next time you sign in.");
       }
       setPanel(null);
       setCurrent("");
@@ -118,7 +118,7 @@ export function AccountSettings({ user }: { user: User }) {
     try {
       // The marker is what tells this link apart from a sign-in link, which arrives
       // by the same email and through the same `recovery` callback. Without it the
-      // reader is simply logged in — harmless here, since they already are, and
+      // reader is simply signed in — harmless here, since they already are, and
       // useless, since the point was to reach the "choose a new password" form.
       rememberPasswordReset();
       await requestPasswordRecovery(address);
@@ -224,7 +224,7 @@ export function AccountSettings({ user }: { user: User }) {
           <p className="card-meta">
             {panel === "email"
               ? "We send a link to the new address. The change happens when you open it, so make sure you can read the email there."
-              : "You stay logged in on this device. Anywhere else, use the new password next time."}
+              : "You stay signed in on this device. Anywhere else, use the new password next time."}
           </p>
 
           <div className="account-actions">

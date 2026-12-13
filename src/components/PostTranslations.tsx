@@ -59,7 +59,7 @@ export function PostTranslations({ post, store }: { post: Post; store: ShareAndL
       await store.translatePost(post.id, option);
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "That could not be written in that script.",
+        err instanceof Error ? err.message : "Unable to transliterate the text into the selected script.",
       );
     } finally {
       setBusy(null);
@@ -69,7 +69,7 @@ export function PostTranslations({ post, store }: { post: Post; store: ShareAndL
   return (
     <div className="translations">
       <p className="translations-links">
-        <span className="translations-label">Read this in</span>
+        <span className="translations-label">Transliteration</span>
         {offered.map((option) => (
           <button
             key={option.id}
@@ -79,7 +79,7 @@ export function PostTranslations({ post, store }: { post: Post; store: ShareAndL
             }
             onClick={() => choose(option.id)}
             aria-pressed={language === option.id}
-            title={option.note}
+            title={option.label}
             disabled={busy !== null}
           >
             {option.native} {option.label}
@@ -92,12 +92,8 @@ export function PostTranslations({ post, store }: { post: Post; store: ShareAndL
 
       {language && (
         <div className="translation-body">
-          <p className="translations-label">
-            {chosen?.label}
-            <span className="tag">{chosen?.note}</span>
-          </p>
           {busy === language ? (
-            <p className="muted">Writing it in {chosen?.label}…</p>
+            <p className="muted">Transliterating into {chosen?.label}…</p>
           ) : shown ? (
             shown.body.split(/\n{2,}/).map((paragraph, index) => (
               <p className="post-body" key={index}>
@@ -105,7 +101,7 @@ export function PostTranslations({ post, store }: { post: Post; store: ShareAndL
               </p>
             ))
           ) : (
-            !error && <p className="muted">Nothing came back for {chosen?.label}.</p>
+            !error && <p className="muted">Transliteration unavailable for {chosen?.label}.</p>
           )}
         </div>
       )}
@@ -137,7 +133,7 @@ export function TranslationField({
 
   return (
     <fieldset className="field visibility-picker">
-      <legend>Should the details be readable in other scripts?</legend>
+      <legend>Transliteration</legend>
       <label>
         <input
           type="radio"
@@ -147,11 +143,11 @@ export function TranslationField({
             onChange([]);
           }}
         />
-        <span>No — just as I wrote it</span>
+        <span>Original script only</span>
       </label>
       <label>
         <input type="radio" checked={wanted} onChange={() => setWanted(true)} />
-        <span>Yes — offer it in other scripts</span>
+        <span>Enable transliteration</span>
       </label>
 
       {wanted && (
@@ -160,14 +156,11 @@ export function TranslationField({
             options={POST_LANGUAGE_OPTIONS}
             chosen={languages}
             onChange={(next) => onChange(next as PostLanguage[])}
-            emptyNote="None chosen yet — tick the scripts your circle reads."
+            emptyNote="Select one or more scripts."
           />
 
           <span className="field-hint">
-            Readers see a link for each one under the post. Each keeps your words exactly
-            as you wrote them and changes only the letters, so nothing is translated,
-            nothing is explained, and nothing you did not write is added. Each one is
-            written once and then kept.
+            Transliteration changes the script and preserves the original language.
           </span>
         </div>
       )}

@@ -71,7 +71,7 @@ export function LibraryTab({
         <TabHeader title="My Library" />
         <EmptyState glyph="🔖" title="Your library is waiting">
           <button className="btn-text" onClick={onNeedsLogin}>
-            Log in
+            Sign in
           </button>{" "}
           to keep the songs, recipes, facts, words, books, remedies and links you want to come back
             to.
@@ -197,8 +197,7 @@ export function LibraryTab({
 
       {!savedAnything && (
         <EmptyState glyph="🔖" title="No items saved yet">
-          Tap the bookmark on anything the group shares — a song, a recipe, a fact, a word, a book,
-          a remedy or a link — and it lands here, yours to come back to.
+          Select the bookmark icon on an item to save it in your library.
         </EmptyState>
       )}
 
@@ -207,7 +206,7 @@ export function LibraryTab({
           glyph={SECTIONS.find((section) => section.type === active)!.glyph}
           title="Nothing saved here yet"
         >
-          Tap the bookmark on anything the group shares and it lands here.
+          Bookmark an item to save it here.
         </EmptyState>
       )}
 

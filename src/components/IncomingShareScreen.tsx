@@ -253,7 +253,7 @@ export function IncomingShareScreen({
 
   /*
    * Uploading them, which waits for a session: a share sheet reaches whoever the
-   * device handed it to, and that may be somebody who has not logged in yet. The
+   * device handed it to, and that may be somebody who has not signed in yet. The
    * bytes sit in the mailbox until they have, and then go up through the same
    * call `PhotoField` makes — one request per picture, each shrunk in a canvas
    * first, because that is what the 6 MB request ceiling allows.
@@ -277,7 +277,7 @@ export function IncomingShareScreen({
         }
       } catch (error) {
         setPhotoError(
-          error instanceof Error ? error.message : "That photo could not be kept.",
+          error instanceof Error ? error.message : "Unable to save the photo.",
         );
       } finally {
         // Whatever did arrive is still worth attaching, exactly as `PhotoField`
@@ -348,7 +348,7 @@ export function IncomingShareScreen({
         setAttachment({ file: kept, uploadKind: plan.uploadKind, fileType: plan.fileType });
       } catch (error) {
         setAttachError(
-          error instanceof Error ? error.message : "That file could not be kept.",
+          error instanceof Error ? error.message : "Unable to save the file.",
         );
       } finally {
         setAttaching(false);
@@ -398,11 +398,11 @@ export function IncomingShareScreen({
   return (
     <section className="incoming-screen">
       <p className="join-eyebrow">Shared with Share &amp; Learn</p>
-      <h1 className="join-title">Keep this in a circle</h1>
+      <h1 className="join-title">Share with a circle</h1>
       <p className="join-copy">
         {arrived
-          ? "This came from the app you shared it from. Tidy it up if you like, choose where it belongs, then pick what kind of thing it is."
-          : "Nothing came through with the share, which some apps do. Paste the link or the words here instead, choose where it belongs, then pick what kind of thing it is."}
+          ? "Review the details and select a destination."
+          : "Enter a link or text to share."}
       </p>
 
       <label className="field">
@@ -410,7 +410,7 @@ export function IncomingShareScreen({
         <input
           value={title}
           onChange={(event) => setTitle(event.target.value)}
-          placeholder="What is it?"
+          placeholder="Enter a title"
         />
       </label>
 
@@ -425,12 +425,12 @@ export function IncomingShareScreen({
       </label>
 
       <label className="field">
-        <span className="field-label">Anything else</span>
+        <span className="field-label">Note (optional)</span>
         <textarea
           value={note}
           onChange={(event) => setNote(event.target.value)}
           rows={4}
-          placeholder="Whatever came with it, or a note of your own."
+          placeholder="Add a note"
         />
       </label>
 
@@ -450,8 +450,7 @@ export function IncomingShareScreen({
           {photoError && <p className="form-error">{photoError}</p>}
           {!uploading && !photoError && ready && user && (
             <p className="field-hint">
-              It goes on whatever you share below, and the form can take it back off
-              again.
+              You can remove the photo before saving.
             </p>
           )}
         </div>
@@ -477,8 +476,7 @@ export function IncomingShareScreen({
           {attachError && <p className="form-error">{attachError}</p>}
           {!refusal && !attaching && !attachError && ready && user && (
             <p className="field-hint">
-              It answers whatever the form below asks for a file, and the form can take it
-              back off again.
+              You can remove the file before saving.
             </p>
           )}
         </div>
@@ -489,30 +487,29 @@ export function IncomingShareScreen({
       {ready && !user && (
         <>
           <p className="join-copy">
-            Log in and this will still be here — it is kept on this device until you have somewhere
-            to put it.
+            Sign in to continue. The shared item remains on this device.
           </p>
           <div className="join-actions">
             <button className="btn btn-primary" onClick={onCreateAccount}>
               Create your account
             </button>
             <button className="btn-text" onClick={onLogIn}>
-              I already have one — log in
+              Sign in
             </button>
           </div>
         </>
       )}
 
       {ready && user && circles.length === 0 && (
-        <EmptyState glyph="◎" title="You are not in a circle yet">
-          A share goes into a circle, so find one first — this will still be waiting.
+        <EmptyState glyph="◎" title="Join a circle">
+          Join a circle to share this item.
         </EmptyState>
       )}
 
       {ready && user && circle && (
         <>
           <label className="field">
-            <span className="field-label">Which circle?</span>
+            <span className="field-label">Circle</span>
             <select
               value={String(circle.id)}
               onChange={(event) => setChosen(Number(event.target.value))}
@@ -571,9 +568,7 @@ export function IncomingShareScreen({
                     </button>
                   ) : (
                     <p className="join-footnote">
-                      {circle.name} has no Bookmarks category on offer here, so the link
-                      cannot be kept that way. Choose another circle, or its keepers can
-                      switch Bookmarks on from the circle's own page.
+                      {circle.name} does not support bookmarks. Choose another circle or ask a circle administrator to enable Bookmarks.
                     </p>
                   )}
                 </>
@@ -606,15 +601,13 @@ export function IncomingShareScreen({
 
           {offered.length === 0 && images.length > 0 && categories.length > 0 && (
             <p className="join-footnote">
-              Nothing {circle.name} has switched on takes photos. Choose another circle, or its
-              keepers can add a category that does from the circle's own page.
+              Photo uploads are unavailable in {circle.name}. Choose another circle or ask an administrator to enable a compatible category.
             </p>
           )}
 
           {categories.length === 0 && (
             <p className="join-footnote">
-              {circle.name} has nothing switched on to share into yet. Its keepers can add a
-              category from the circle's own page.
+              {circle.name} has no active categories. Ask a circle administrator to enable a category.
             </p>
           )}
 
@@ -626,9 +619,7 @@ export function IncomingShareScreen({
             offered.length > 0 &&
             !offered.some((category) => categoryTakesAttachment(category, attachment)) && (
               <p className="join-footnote">
-                Nothing {circle.name} has switched on asks for a file like this one, so it
-                will not be kept with whatever you share. Choose another circle, or its
-                keepers can add an upload question to a category from the circle's own page.
+                No category in {circle.name} accepts this file type. The file will be excluded from the post. Choose a compatible circle or ask an administrator to enable uploads for this file type.
               </p>
             )}
         </>

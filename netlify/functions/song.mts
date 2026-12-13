@@ -77,7 +77,7 @@ export default async (req: Request, context: Context) => {
     if (folderChoices instanceof Response) return folderChoices;
 
     const songName = text(body.songName ?? existing.songName);
-    if (!songName) return badRequest("A song needs a title.");
+    if (!songName) return badRequest("Enter a song title.");
 
     // The words are the author's own to write and to correct. An edit that says
     // nothing about them leaves them alone; one that names them replaces them, and
@@ -117,7 +117,7 @@ export default async (req: Request, context: Context) => {
     const answers = answersFrom(body);
     if (answers) {
       const missing = missingRequired(fields, answers);
-      if (missing) return badRequest(`${missing.label} is needed for this recording.`);
+      if (missing) return badRequest(`${missing.label} is required.`);
       // Every upload on the share added up, which no per-field ceiling can see.
       const tooMuch = tooMuchUploaded(fields, answers);
       if (tooMuch) return tooMuch;
@@ -143,7 +143,7 @@ export default async (req: Request, context: Context) => {
     const swapping = body.audio !== undefined && body.audio !== null;
     const replacement = swapping ? uploadFrom(body.audio) : null;
     if (swapping && !replacement) {
-      return badRequest("That upload has an unexpected number of parts.");
+      return badRequest("Invalid upload. Select the file and try again.");
     }
     if (replacement && existing.memberId !== user.id) {
       return Response.json(

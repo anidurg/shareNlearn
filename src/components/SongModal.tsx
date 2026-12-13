@@ -66,7 +66,7 @@ type Way = "keep" | "record" | "upload";
  * and the quietest way in — the words on their own — was never on either of them.
  */
 export const ADD_A_SONG_NOTE =
-  "Tap “+ Add a Song” to record one now, upload a recording you already have, or simply add the words.";
+  "Record audio, upload a recording or enter lyrics.";
 
 export function SongModal({
   song,
@@ -290,7 +290,7 @@ export function SongModal({
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!songName.trim()) {
-      setError("Give the song a title.");
+      setError("Enter a song title.");
       return;
     }
     // The recording is optional, so what decides the path is whether there is any
@@ -306,8 +306,8 @@ export function SongModal({
     if (editing && way !== "keep" && !audio) {
       setError(
         way === "record"
-          ? "Record the new take, or choose “Keep this recording”."
-          : "Choose the file to use, or choose “Keep this recording”.",
+          ? "Record audio or select “Keep recording”."
+          : "Select an audio file or choose “Keep recording”.",
       );
       return;
     }
@@ -367,8 +367,8 @@ export function SongModal({
           setThreadFailed(true);
           setError(
             err instanceof Error
-              ? `The song is shared, but that question could not be asked: ${err.message} Ask it again from the song’s own page.`
-              : "The song is shared, but that question could not be asked. Ask it again from the song’s own page.",
+              ? `Song shared. Unable to start the discussion: ${err.message} Start a discussion on the song page.`
+              : "Song shared. Unable to start the discussion. Start a discussion on the song page.",
           );
           return;
         }
@@ -377,7 +377,7 @@ export function SongModal({
       onSaved(saved);
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not share that song.");
+      setError(err instanceof Error ? err.message : "Unable to share the song.");
     } finally {
       setBusy(false);
     }
@@ -389,7 +389,7 @@ export function SongModal({
 
   return (
     <Modal
-      eyebrow={editing ? "Your song" : "Sing it, share it, or write it down"}
+      eyebrow="Songs"
       title={editing ? "Edit song" : "Add a Song"}
       onClose={onClose}
       busy={busy}
@@ -397,7 +397,7 @@ export function SongModal({
       <form className="auth-form" onSubmit={handleSubmit}>
         {!editing && (
           <p className="field-hint">
-            A Song can be a poem or any text, including dEvaranAma, shloka, stotra, sukta, and more.
+            Songs can include poems and devotional texts such as dEvaranAma, shloka, stotra and sukta.
           </p>
         )}
         <label className="field">
@@ -412,37 +412,28 @@ export function SongModal({
           <span className="field-label">Audio</span>
           {/* What is on the song now, so the member can hear it before deciding to
               replace it — and reach the file itself, which is the only link there is
-              to a recording. A song shared as words alone says so instead. */}
-          {editing && (
+              to a recording.  */}
+          {editing && song?.blobKey && (
             <div className="song-current">
-              {song?.blobKey ? (
-                <>
-                  <p className="field-hint">
-                    {[
-                      way === "keep" ? "This is the recording on it now." : "The recording on it now.",
-                      formatDuration(song.durationSeconds),
-                    ]
-                      .filter(Boolean)
-                      .join(" · ")}
-                  </p>
-                  <audio
-                    controls
-                    preload="none"
-                    src={audioUrl(song.id, song.blobKey)}
-                    className="recorder-preview"
-                  />
-                  <p className="field-hint">
-                    <a href={audioUrl(song.id, song.blobKey)} target="_blank" rel="noreferrer">
-                      Open the recording in a new tab
-                    </a>{" "}
-                    — the link to the audio itself, to download or to play elsewhere.
-                  </p>
-                </>
-              ) : (
-                <p className="field-hint">
-                  This song is the words alone — there is no recording on it yet.
-                </p>
-              )}
+              <p className="field-hint">
+                {[
+                  "Current recording",
+                  formatDuration(song.durationSeconds),
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </p>
+              <audio
+                controls
+                preload="none"
+                src={audioUrl(song.id, song.blobKey)}
+                className="recorder-preview"
+              />
+              <p className="field-hint">
+                <a href={audioUrl(song.id, song.blobKey)} target="_blank" rel="noreferrer">
+                  Open the recording in a new tab
+                </a>
+              </p>
             </div>
           )}
 
@@ -463,7 +454,7 @@ export function SongModal({
               Upload
             </button>
           </div>
-          {!canRecord && <p className="field-hint">Recording is not supported in this browser; you can upload audio instead.</p>}
+          {!canRecord && <p className="field-hint">This browser does not support recording. Upload an audio file instead.</p>}
         {way === "record" && canRecord && <AudioRecorder recorder={recorder} disabled={busy} />}
 
         {way === "upload" && (
@@ -481,7 +472,7 @@ export function SongModal({
                 disabled={busy}
               />
               <span className="field-hint">
-                MP3, M4A, WAV, FLAC, OGG or Opus — up to {formatBytes(MAX_UPLOAD_BYTES)}
+                MP3, M4A, WAV, FLAC, OGG or Opus · Maximum {formatBytes(MAX_UPLOAD_BYTES)}
                 {file && !busy ? ` · ${file.name} is ${formatBytes(file.size)}` : ""}
               </span>
             </label>
@@ -490,8 +481,7 @@ export function SongModal({
                 before it does. */}
             {showEveryFile ? (
               <p className="field-hint">
-                Every file on your device is showing. Pick the recording — anything that is not
-                one is turned away here rather than shared.
+                Select an audio file.
               </p>
             ) : (
               <button
@@ -500,7 +490,7 @@ export function SongModal({
                 onClick={() => setShowEveryFile(true)}
                 disabled={busy}
               >
-                Song greyed out in Files? Show every file
+                Show all files
               </button>
             )}
           </>
@@ -538,7 +528,7 @@ export function SongModal({
         <PhotoField
           photos={photos}
           onChange={setPhotos}
-          hint="Optional. The words, the notation, or whoever sang it."
+          hint="Add notation, performer credits or other details."
         />
 
         {/* A discussion is somebody else's contribution, so it can only hang on a song
@@ -552,7 +542,7 @@ export function SongModal({
               userId={userId}
               store={store}
               onError={(err) =>
-                setError(err instanceof Error ? err.message : "That could not be saved.")
+                setError(err instanceof Error ? err.message : "Unable to save changes.")
               }
             />
           </div>
@@ -567,7 +557,7 @@ export function SongModal({
               disabled={busy}
             />
             <span className="field-hint">
-              Asked of everybody the song reaches, as soon as it is shared.
+              The discussion opens when the song is shared.
             </span>
           </label>
         )}
@@ -604,7 +594,7 @@ export function SongModal({
         {visibility === "shared" && circleIds.length > 0 && (
           <div className="song-circle-folders">
             <span className="field-label">Folders</span>
-            <p className="field-hint">Choose a folder within each Circle, or share at the Circle level.</p>
+            <p className="field-hint">Select a folder in each circle or share directly with the circle.</p>
             {circleIds.map((id) => {
               const circle = circles.find((entry) => entry.id === id);
               const list = store.circleFolders[id];
@@ -619,7 +609,7 @@ export function SongModal({
                       ...prev, [id]: event.target.value ? Number(event.target.value) : null,
                     }))}
                   >
-                    <option value="">No folder — share in Circle</option>
+                    <option value="">No folder — share with circle</option>
                     {list && visibleFolders(list).map((entry) => (
                       <option key={entry.id} value={entry.id}>
                         {entry.path.join(" › ")}
@@ -667,7 +657,7 @@ export function SongModal({
           >
             <div className="upload-progress-bar" style={{ width: `${progress}%` }} />
             <span className="upload-progress-label">
-              {progress < 100 ? `Uploading… ${Math.round(progress)}%` : "Almost done…"}
+              {progress < 100 ? `Uploading… ${Math.round(progress)}%` : "Saving…"}
             </span>
           </div>
         )}

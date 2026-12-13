@@ -137,7 +137,7 @@ export function SongsTab({
     return (
       <>
         <EmptyState glyph="◦" title="That song is not available">
-          It may have been removed, or kept private by whoever shared it.
+          This item may be private or deleted.
         </EmptyState>
         <MissingItemBack
           store={store}
@@ -246,8 +246,8 @@ export function SongsTab({
         title="Songs"
         subtitle={
           currentCircle
-            ? `Sing something for ${currentCircle.name}, or share a recording you already have.`
-            : "Sing something now, or share a recording you already have."
+            ? `Recordings and lyrics shared in ${currentCircle.name}.`
+            : "Browse and share recordings and lyrics."
         }
         actions={
           userId ? (
@@ -277,7 +277,7 @@ export function SongsTab({
             </>
           ) : (
             <button className="btn btn-primary" onClick={onNeedsLogin}>
-              Log in to share
+              Sign in to share
             </button>
           )
         }
@@ -307,13 +307,13 @@ export function SongsTab({
           title={currentCircle ? `No songs in ${currentCircle.name} yet` : "No songs yet"}
         >
           {userId
-            ? "Tap “+ Add a Song” to sing one, upload a recording, or simply write the words down."
-            : "Log in to hear what members have recorded, and to add your own."}
+            ? "Record audio, upload a recording or enter lyrics."
+            : "Sign in to view and share songs."}
         </EmptyState>
       )}
 
       {here.length > 0 && songs.length === 0 && (
-        <EmptyState glyph="◦" title={`Nothing matches “${query.trim()}”`}>
+        <EmptyState glyph="◦" title={`No results for “${query.trim()}”`}>
           Try another title, singer, or composer.
         </EmptyState>
       )}

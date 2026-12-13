@@ -108,29 +108,14 @@ export function AboutPage({ onNavigate }: { onNavigate: (tab: TabName) => void }
       <div className="about-problem">
         <p className="about-lede">{about.problem.main}</p>
         <p className="about-lede"><strong>{about.problem.prompt}</strong></p>
-        <p className="about-lede">
-          Here comes <strong>Share &amp; Learn</strong> to your rescue!
-        </p>
       </div>
 
-      <ol className="about-flow" aria-label="The idea behind Share & Learn">
-        {(about.flow as { word: string; line: string }[]).map((step) => (
-          <li key={step.word} className="about-flow-step">
-            <span className="about-flow-word">{step.word}</span>
-            <span className="about-flow-line">{step.line}</span>
-          </li>
-        ))}
-      </ol>
 
       <section className="about-section">
         <h2 className="about-section-title">{about.why.heading}</h2>
-        <p className="about-lede">{about.why.paragraphs[0]}</p>
-        <p className="about-lede">
-          When something is worth keeping, simply <strong>forward it to Share &amp; Learn</strong> — an easy way to bring it along without interrupting what you’re doing.
-        </p>
-        <p className="about-lede">
-          <strong>Preserve it, organize it and find it again for yourself</strong>, or share it with a community when you choose.
-        </p>
+        {about.why.paragraphs.map((text) => (
+          <p className="about-lede" key={text}>{text}</p>
+        ))}
       </section>
 
       <section className="about-section">

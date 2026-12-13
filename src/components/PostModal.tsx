@@ -139,7 +139,7 @@ export function PostModal({
             rows={6}
             value={body}
             onChange={(e) => setBody(e.target.value)}
-            placeholder="What happened, what to bring, what to remember for next time."
+            placeholder="Enter the post details."
           />
         </label>
 
@@ -164,7 +164,6 @@ export function PostModal({
         <PhotoField
           photos={photos}
           onChange={setPhotos}
-          hint="Optional. Add a picture, or several."
         />
 
         {/* One category, one circle — the only choice left is whether to share it. */}
@@ -176,7 +175,7 @@ export function PostModal({
               checked={visibility === "shared"}
               onChange={() => setVisibility("shared")}
             />
-            <span>Everyone in this circle</span>
+            <span>Circle members</span>
           </label>
           <label>
             <input
@@ -184,7 +183,7 @@ export function PostModal({
               checked={visibility === "private"}
               onChange={() => setVisibility("private")}
             />
-            <span>Private — only me</span>
+            <span>Private</span>
           </label>
         </fieldset>
 
@@ -195,7 +194,7 @@ export function PostModal({
             Cancel
           </button>
           <button className="btn btn-primary" type="submit" disabled={busy}>
-            {busy ? "Saving…" : post ? "Save changes" : "Share it"}
+            {busy ? "Saving…" : post ? "Save changes" : "Share"}
           </button>
         </div>
       </form>

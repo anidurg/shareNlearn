@@ -126,7 +126,7 @@ export function RecipesTab({
     return (
       <>
         <EmptyState glyph="◦" title="That recipe is not available">
-          It may have been removed, or kept private by whoever shared it.
+          This item may be private or deleted.
         </EmptyState>
         <MissingItemBack
           store={store}
@@ -203,7 +203,7 @@ export function RecipesTab({
           <PhotoGallery photos={open.photos} title={open.title} />
 
           <ExperienceSection
-            title="Experiences & Tips"
+            title="Discussion"
             ownerId={open.memberId}
             canManage={canManageShare(store, userId, open)}
             experiences={open.experiences}
@@ -260,8 +260,8 @@ export function RecipesTab({
         title="Recipes"
         subtitle={
           currentCircle
-            ? `What did you cook for ${currentCircle.name}? Write it down while it is fresh.`
-            : "What did you cook? Write it down while it is fresh."
+            ? `Recipes shared in ${currentCircle.name}.`
+            : "Browse and share recipes."
         }
         actions={
           userId ? (
@@ -298,7 +298,7 @@ export function RecipesTab({
             </>
           ) : (
             <button className="btn btn-primary" onClick={onNeedsLogin}>
-              Log in to share
+              Sign in to share
             </button>
           )
         }
@@ -321,13 +321,13 @@ export function RecipesTab({
           title={currentCircle ? `No recipes in ${currentCircle.name} yet` : "No recipes yet"}
         >
           {userId
-            ? "Add the dish you made today — ingredients and method are enough."
-            : "Log in to see the recipes members have shared, and to add your own."}
+            ? "Add a recipe with ingredients and instructions."
+            : "Sign in to view and share recipes."}
         </EmptyState>
       )}
 
       {here.length > 0 && recipes.length === 0 && (
-        <EmptyState glyph="◦" title={`Nothing matches “${query.trim()}”`}>
+        <EmptyState glyph="◦" title={`No results for “${query.trim()}”`}>
           Try another dish, ingredient, or member.
         </EmptyState>
       )}

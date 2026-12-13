@@ -59,7 +59,7 @@ export function ScriptConverter({
     return (
       <p className="converter-open">
         <button type="button" className="btn-text" onClick={() => setOpen(true)}>
-          ⌨ Type in English letters instead
+          ⌨ Transliterate from Latin script
         </button>
       </p>
     );
@@ -76,7 +76,7 @@ export function ScriptConverter({
       setError(
         err instanceof Error
           ? err.message
-          : "That could not be converted just now. What you typed is still here.",
+          : "Unable to transliterate the text. Try again.",
       );
     } finally {
       setBusy(false);
@@ -95,7 +95,7 @@ export function ScriptConverter({
   return (
     <div className="script-converter">
       <p className="converter-head">
-        <span className="converter-title">Type in English letters</span>
+        <span className="converter-title">Transliterate from Latin script</span>
         <button type="button" className="btn-text" onClick={() => setOpen(false)}>
           Close
         </button>
@@ -127,7 +127,7 @@ export function ScriptConverter({
       </div>
 
       <label className="field">
-        <span>In English letters</span>
+        <span>Text in Latin script</span>
         <textarea
           rows={3}
           value={source}
@@ -135,7 +135,7 @@ export function ScriptConverter({
             setSource(e.target.value);
             setResult(null);
           }}
-          placeholder={`Like this: ${chosenScheme.example}`}
+          placeholder={`Example: ${chosenScheme.example}`}
         />
       </label>
 
@@ -146,7 +146,7 @@ export function ScriptConverter({
           onClick={convert}
           disabled={busy || source.trim().length === 0}
         >
-          {busy ? "Converting…" : `Convert to ${chosenScript.label}`}
+          {busy ? "Transliterating…" : `Transliterate into ${chosenScript.label}`}
         </button>
       </p>
 
@@ -161,8 +161,7 @@ export function ScriptConverter({
               Add to {target}
             </button>
             <span className="field-hint">
-              It goes on the end of what is already there, and you can correct it like
-              anything else you typed.
+              The result is appended to the existing text and can be edited.
             </span>
           </p>
         </div>
