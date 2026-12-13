@@ -1,4 +1,4 @@
-name: iOS TestFlight Build 19 internal assignment
+name: iOS TestFlight Build 20 internal assignment
 on:
   push:
     branches: [feature/ios-app]
@@ -8,7 +8,7 @@ permissions:
   actions: read
 jobs:
   validate:
-    if: github.ref == 'refs/heads/feature/ios-app' && github.event_name == 'push' && github.event.head_commit.message == 'Upload and assign TestFlight Build 19 to Share & Learn Internal Testers' && github.run_attempt == 1
+    if: github.ref == 'refs/heads/feature/ios-app' && github.event_name == 'push' && github.event.head_commit.message == 'Upload and assign TestFlight Build 20 to Share & Learn Internal Testers' && github.run_attempt == 1
     environment: ios-testflight
     runs-on: macos-15
     timeout-minutes: 35
@@ -18,14 +18,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          gh api repos/${{ github.repository }}/actions/runs/49040480588 | jq -e '.conclusion == "success" and .head_branch == "feature/ios-app" and .head_sha == "c465d7da06737944604af14f809c8b2fd7309160" and .path == ".github/workflows/ios-signing.yml"' >/dev/null
+          gh api repos/${{ github.repository }}/actions/runs/49132664464 | jq -e '.conclusion == "success" and .head_branch == "feature/ios-app" and .head_sha == "a10d02258d8c387b3ef1040598341afb88e9a5ef" and .path == ".github/workflows/ios-signing.yml"' >/dev/null
       - uses: actions/download-artifact@v4
         with:
           name: sharenlearn-ios-signed-test
-          run-id: 49040480588
+          run-id: 49132664464
           github-token: ${{ github.token }}
           path: signed
-      - name: Confirm signed artifact and assign processed Build 19 to internal testers
+      - name: Confirm signed artifact and assign processed Build 20 to internal testers
         shell: bash
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
@@ -49,12 +49,12 @@ jobs:
           test "$(/usr/libexec/PlistBuddy -c 'Print ITSAppUsesNonExemptEncryption' "$APP/Info.plist")" = false
           codesign --verify --deep --strict "$APP"
           test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$APP/Info.plist")" = "1.0"
-          test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleVersion' "$APP/Info.plist")" = "19"
-          echo "cf052f6dec837c268e9d36c4ce1de4e471cbc7f8cea27caca605bd8b31a91f16  signed/ShareAndLearn.ipa" | shasum -a 256 -c -
+          test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleVersion' "$APP/Info.plist")" = "20"
+          echo "35e3ac2ef58b8a79f857fb79ddacdaea14cb090a6c4d172f5f3c61e9315f1665  signed/ShareAndLearn.ipa" | shasum -a 256 -c -
           EXT="$APP/PlugIns/ShareExtension.appex"
           codesign --verify --strict "$EXT"
           test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$EXT/Info.plist")" = com.sharenlearn.app.ShareExtension
-          test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleVersion' "$EXT/Info.plist")" = "19"
+          test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleVersion' "$EXT/Info.plist")" = "20"
           export API_PRIVATE_KEYS_DIR="$DIR/keys"
           xcrun altool --validate-app -f signed/ShareAndLearn.ipa -t ios --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
           xcrun altool --upload-app -f signed/ShareAndLearn.ipa -t ios --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
@@ -87,13 +87,13 @@ jobs:
             g.attributes.isInternalGroup===true && g.attributes.name==='Share & Learn Internal Testers'),'internal group');
           console.log('Verified internal group',group.attributes.name);
           for(let i=0;i<40;i++){
-            const builds=await api('builds?filter[app]='+app.id+'&filter[version]=19&limit=200');
+            const builds=await api('builds?filter[app]='+app.id+'&filter[version]=20&limit=200');
             let build;
             for (const item of builds) {
               const train=await api('builds/'+item.id+'/preReleaseVersion');
               if(train.attributes.version==='1.0' && train.attributes.platform==='IOS') build=item;
             }
-            console.log('Build 19:',build?.attributes.processingState||'awaiting processing');
+            console.log('Build 20:',build?.attributes.processingState||'awaiting processing');
             if(build && (build.attributes.expired || ['FAILED','INVALID'].includes(build.attributes.processingState))) throw Error('Build not eligible');
             if(build?.attributes.processingState==='VALID'){
               const state=async()=> {
@@ -108,7 +108,7 @@ jobs:
                 await api('betaGroups/'+group.id+'/relationships/builds',{data:[{type:'builds',id:build.id}]});
               }
               if(!await assigned()){ await new Promise(resolve=>setTimeout(resolve,15000)); continue; }
-              console.log('Confirmed 1.0 (19) assignment to',group.attributes.name);
+              console.log('Confirmed 1.0 (20) assignment to',group.attributes.name);
               if(['IN_BETA_TESTING','READY_FOR_BETA_TESTING'].includes(await state())) process.exit(0);
             }
             await new Promise(resolve=>setTimeout(resolve,30000));
