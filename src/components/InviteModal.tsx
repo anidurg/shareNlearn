@@ -116,8 +116,8 @@ export function InviteModal({
         ))}
         <p className="card-meta">
           {invites.length === 1
-            ? "When they open the link they will see that you invited them, and once they join, a welcome lands in their notifications — and yours tells you they arrived."
-            : "Each link belongs to one person and works once, so give everybody their own. As each of them joins, a welcome lands in their notifications — and yours tells you they arrived."}
+            ? "The invitation identifies you as the sender. Both of you receive a notification when the recipient joins."
+            : "Send a separate single-use link to each person. Both you and the recipient receive a notification when they join."}
           {first.circle && ` They also land in ${first.circle.icon} ${first.circle.name}.`}
         </p>
         <button className="btn btn-primary" onClick={onClose}>
@@ -128,7 +128,7 @@ export function InviteModal({
   }
 
   return (
-    <Modal eyebrow="Invite a friend" title="Bring someone into the group" onClose={onClose} busy={busy}>
+    <Modal eyebrow="Invite a friend" title="Invite a member" onClose={onClose} busy={busy}>
       <form onSubmit={handleSubmit}>
         {contacts.map((contact, index) => (
           <fieldset className="field invite-contact" key={index}>
@@ -161,7 +161,7 @@ export function InviteModal({
                 onChange={(e) => change(index, { email: e.target.value })}
               />
               <span className="field-hint">
-                Fills in the email option on the next step. Nobody else in the group sees it.
+                Used only to prepare the email invitation.
               </span>
             </label>
           </fieldset>
@@ -223,8 +223,8 @@ export function InviteShare({
   const url = itemLink("join", invite.token);
   const message = [
     invite.circle
-      ? `${inviterName} invited you to ${invite.circle.icon} ${invite.circle.name} on Share & Learn — our room for songs, recipes, books, words and things worth knowing.`
-      : `${inviterName} invited you to Share & Learn — our room for songs, recipes, books, words and things worth knowing.`,
+      ? `${inviterName} invited you to ${invite.circle.icon} ${invite.circle.name} on Share & Learn.`
+      : `${inviterName} invited you to Share & Learn.`,
     invite.note ? `“${invite.note}”` : null,
     `Join here: ${url}`,
   ]

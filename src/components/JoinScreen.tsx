@@ -151,13 +151,12 @@ export function JoinScreen({
           {circle ? `Welcome to ${circle.icon} ${circle.name}` : "Welcome to Share & Learn"}
         </h1>
         <p className="join-copy">
-          {inviter} knows you are here — everyone in the group can see that you joined, and your
-          notifications have a welcome waiting.
+          {inviter} has been notified. Other members can see that you joined.
           {circle && ` You are a member of ${circle.name}, so everything shared there is yours to read.`}
         </p>
         <div className="join-actions">
           <button className="btn btn-primary" onClick={onEnterApp}>
-            See what the group shared
+            View shared content
           </button>
           <InstallButton label="Keep it on your phone" />
         </div>
@@ -177,9 +176,7 @@ export function JoinScreen({
       {preview?.note && <blockquote className="join-note">“{preview.note}”</blockquote>}
       <p className="join-copy">
         {circle ? `${circle.name} is a circle inside Share & Learn — a ` : "It is a "}
-        small, members-only room where a group shares the things it enjoys: songs they
-        recorded, recipes worth cooking, books they finished, words worth knowing, and facts worth
-        repeating. Everything is saved so you can come back to it.
+        shared space for members to organize and discuss recordings, recipes, books and other resources.
       </p>
 
       <ul className="join-list">
@@ -205,7 +202,7 @@ export function JoinScreen({
             Create your account
           </button>
           <button className="btn-text" onClick={onLogIn}>
-            I already have one — log in
+            Sign in
           </button>
         </div>
       )}

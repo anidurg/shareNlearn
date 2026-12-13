@@ -424,7 +424,7 @@ function FieldInput({
       )}
       {field.hint && <span className="field-hint">{field.hint}</span>}
       {field.kind === "link" && !field.hint && (
-        <span className="field-hint">Paste a web address — readers see it as a link to tap.</span>
+        <span className="field-hint">Enter a web address to display as a link.</span>
       )}
     </label>
   );
@@ -779,8 +779,7 @@ function AudioFieldInput({
           that cannot. */}
       {!mayRecord && !mayUpload && (
         <span className="field-hint">
-          This question asks for a recording, and this browser cannot make one — open the
-          form on a phone to answer it.
+          Audio recording is unavailable in this browser. Use a device and browser that support recording.
         </span>
       )}
 

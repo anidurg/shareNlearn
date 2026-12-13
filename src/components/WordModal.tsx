@@ -278,8 +278,7 @@ export function WordModal({
           <div className="field connection-field">
             <span className="field-label">Language connections (optional)</span>
             <span className="field-hint">
-              The same idea in other tongues — Greek osteon, German Knochen, Hindi अस्थि. Members
-              can add more later.
+              Add equivalent words in other languages, such as Greek osteon, German Knochen or Hindi अस्थि.
             </span>
 
             {connections.map((draft) => (

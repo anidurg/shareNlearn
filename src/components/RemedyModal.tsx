@@ -203,7 +203,7 @@ export function RemedyModal({
             value={passedDownFrom}
             onChange={(e) => setPassedDownFrom(e.target.value)}
           />
-          <span className="field-hint">Credit whoever taught it to you.</span>
+          <span className="field-hint">Credit the source of the remedy.</span>
         </label>
         <label className="field">
           <span>Notes (optional)</span>

@@ -51,7 +51,7 @@ export function WordExplorer({
   store: ShareAndLearn;
   userId: string | null;
   words: Word[];
-  /** Opens the add-word form; null when nobody is logged in to add one. */
+  /** Opens the add-word form; null when nobody is signed in to add one. */
   onAddWord: (() => void) | null;
   emptyTitle?: string;
   emptyHint?: string;
@@ -121,10 +121,10 @@ export function WordExplorer({
           {emptyHint ??
             (userId
               ? "Add a word you came across, with its meaning and an example."
-              : "Log in to read the words members have collected, and to add your own.")}
+              : "Sign in to read the words members have collected, and to add your own.")}
         </EmptyState>
       ) : found.length === 0 ? (
-        <EmptyState glyph="◦" title={`Nothing matches “${query.trim()}”`}>
+        <EmptyState glyph="◦" title={`No results for “${query.trim()}”`}>
           Words can be found by their spelling, their meaning or their language.
         </EmptyState>
       ) : (

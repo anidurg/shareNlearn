@@ -4,9 +4,9 @@ import { ErrorLine } from "./shared";
 
 /** What each kind is called where it is read, and what the button offers. */
 const KIND_LABELS: Record<ExperienceKind, string> = {
-  experience: "Experience",
+  experience: "Comment",
   tip: "Tip",
-  extra: "Something extra",
+  extra: "Additional information",
 };
 
 /**
@@ -18,7 +18,7 @@ export function ExperienceCount({ experiences }: { experiences: ItemExperience[]
   if (count === 0) return null;
   return (
     <p className="experience-count">
-      💬 {count} {count === 1 ? "experience or tip" : "experiences and tips"}
+      💬 {count} {count === 1 ? "comment" : "comments"}
     </p>
   );
 }
@@ -26,7 +26,7 @@ export function ExperienceCount({ experiences }: { experiences: ItemExperience[]
 /**
  * What happened when somebody actually tried it. A recipe collects experiences and
  * tips; a remedy collects the same plus whatever else a member added, which is what
- * "Something extra" is for.
+ * "Additional information" is for.
  *
  * Adding one is a contribution rather than an edit, so any member who can see the
  * share may write here. Whoever wrote a note may take it back, and so may the
@@ -43,7 +43,7 @@ export function ExperienceSection({
   onRemove,
   onError,
 }: {
-  /** "Experiences & Tips" on a recipe; remedies say it their own way. */
+  /** "Discussion" on a recipe; remedies say it their own way. */
   title: string;
   /** Who shared the recipe or remedy, who may also remove what others wrote. */
   ownerId: string;
@@ -80,7 +80,7 @@ export function ExperienceSection({
       setKind("experience");
       setAdding(false);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "That could not be added.");
+      setError(err instanceof Error ? err.message : "Unable to post the comment.");
     } finally {
       setBusy(false);
     }
@@ -104,10 +104,10 @@ export function ExperienceSection({
       <label className="field">
         <span>
           {kind === "tip"
-            ? "Your tip for whoever tries this next"
+            ? "Tip"
             : kind === "extra"
-              ? "Anything else worth adding"
-              : "How it went when you tried it"}
+              ? "Additional information"
+              : "Comment"}
         </span>
         <textarea
           required
@@ -119,7 +119,7 @@ export function ExperienceSection({
       <ErrorLine message={error} />
       <div className="experience-form-actions">
         <button type="submit" className="btn btn-primary" disabled={busy}>
-          {busy ? "Adding…" : "Add"}
+          {busy ? "Posting…" : "Post comment"}
         </button>
         <button type="button" className="btn-text" onClick={() => setAdding(false)}>
           Cancel
@@ -133,7 +133,7 @@ export function ExperienceSection({
       <p className="experience-label">{title}</p>
       {written.length === 0 ? (
         <p className="muted">
-          Nothing here yet — the first person to try this can say how it went.
+          No comments yet.
         </p>
       ) : (
         <ul className="experience-list">
@@ -147,7 +147,7 @@ export function ExperienceSection({
               {(entry.memberId === userId || ownerId === userId || canManage) && (
                 <button
                   className="connection-remove"
-                  aria-label={`Remove ${entry.memberName}'s note`}
+                  aria-label={`Remove ${entry.memberName}'s comment`}
                   onClick={() => onRemove(entry.id).catch(onError)}
                 >
                   ×
@@ -159,7 +159,7 @@ export function ExperienceSection({
       )}
       {canAdd && !adding && (
         <button className="btn btn-ghost" onClick={() => setAdding(true)}>
-          {written.length === 0 ? "Share your experience" : "+ Add your experience"}
+          Add a comment
         </button>
       )}
       {form}

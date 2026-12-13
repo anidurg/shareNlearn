@@ -53,7 +53,6 @@ import { ErrorLine } from "./shared";
 export function SongLyrics({
   song,
   store,
-  canEdit,
 }: {
   song: Song;
   store: ShareAndLearn;
@@ -67,7 +66,7 @@ export function SongLyrics({
   const [open, setOpen] = useState(false);
 
   // Audio-only songs are complete as they are; lyrics remain optional under Edit.
-  if (!song.lyrics) return null;
+  if (!song.lyrics?.trim()) return null;
 
   const offered = offeredScripts(song);
 
@@ -88,7 +87,7 @@ export function SongLyrics({
 
       {open && (
         <div className="lyrics-details">
-          <LyricsReading song={song} store={store} canEdit={canEdit} />
+          <LyricsReading song={song} store={store} />
         </div>
       )}
     </div>
@@ -107,18 +106,17 @@ export function SongLyrics({
 export function SongLyricsPanel({
   song,
   store,
-  canEdit,
 }: {
   song: Song;
   store: ShareAndLearn;
   canEdit: boolean;
 }) {
-  if (!song.lyrics) return null;
+  if (!song.lyrics?.trim()) return null;
 
   return (
     <section className="lyrics-panel">
       <h2 className="section-title">Lyrics</h2>
-      <LyricsReading song={song} store={store} canEdit={canEdit} detail />
+      <LyricsReading song={song} store={store} detail />
     </section>
   );
 }
@@ -148,12 +146,10 @@ export function SongLyricsPanel({
 function LyricsReading({
   song,
   store,
-  canEdit,
   detail = false,
 }: {
   song: Song;
   store: ShareAndLearn;
-  canEdit: boolean;
   /** The song's own page, which words things a little more fully than a card can. */
   detail?: boolean;
 }) {
@@ -179,10 +175,6 @@ function LyricsReading({
   const words = song.lyrics ?? "";
   const body = script ? shown?.body ?? words : words;
   const scheme = ROMAN_SCHEME_OPTIONS.find((option) => option.id === song.lyricsScheme);
-  const needsScheme = !song.lyricsScheme && looksRomanised(words);
-  // Asked and answered "no", as against never asked at all — the second is a recording
-  // from before the form had the question, and it is offered whatever its words allow.
-  const askedForNone = Array.isArray(song.readInto) && song.readInto.length === 0;
 
   async function choose(option: LyricScript | null) {
     setError(null);
@@ -208,7 +200,7 @@ function LyricsReading({
       // wrong thing to be reading, and the error line says why it is what is on screen.
       setScript(null);
       setError(
-        err instanceof Error ? err.message : "Those lyrics could not be written in that script.",
+        err instanceof Error ? err.message : "Unable to transliterate the lyrics into the selected script.",
       );
     } finally {
       if (wanted.current === option) setBusy(false);
@@ -230,7 +222,7 @@ function LyricsReading({
             className={script === null ? "script-tab script-tab-on" : "script-tab"}
             onClick={() => choose(null)}
             aria-pressed={script === null}
-            title="The words as they were typed"
+            title="Original lyrics"
           >
             Original
           </button>
@@ -256,12 +248,12 @@ function LyricsReading({
       <p className="lyrics-meta">
         {chosen ? (
           <span>
-            {chosen.label} — {chosen.note}
+            {chosen.note}
           </span>
         ) : (
           <>
             <span>
-              As {song.memberName} wrote them
+              Original lyrics · {song.memberName}
               {detail && scheme ? `, in ${scheme.short}` : ""}
             </span>
             {song.lyricsLanguage && <span className="tag">{song.lyricsLanguage}</span>}
@@ -273,7 +265,7 @@ function LyricsReading({
           than swapping the words out for a spinner somewhere else. */}
       <div className="lyrics-view" aria-busy={busy}>
         {busy ? (
-          <p className="muted">Writing the words in {chosen?.label}…</p>
+          <p className="muted">Transliterating into {chosen?.label}…</p>
         ) : (
           <pre className="lyrics-body">{body}</pre>
         )}
@@ -281,15 +273,6 @@ function LyricsReading({
 
       <ErrorLine message={error} />
 
-      {/* The two reasons nothing is on offer that somebody reading this can
-          actually do something about. Said to them alone. */}
-      {offered.length === 0 && canEdit && (askedForNone || needsScheme) && (
-        <p className="lyrics-nudge">
-          {askedForNone
-            ? "These words are not offered in any other script. Pick the ones your circle reads under Edit."
-            : "These words are in English letters. Say which convention you typed them in under Edit, and the group can read them in the scripts you picked."}
-        </p>
-      )}
     </>
   );
 }
@@ -333,7 +316,7 @@ function offeredScripts(song: Song) {
  * is asked here rather than worked out later.
  *
  * And because it is that load-bearing, the field proposes an answer rather than opening
- * on "I would rather not say". An unanswered convention silently voids every script
+ * on "Select a scheme". An unanswered convention silently voids every script
  * ticked below it, which is a trap: the member picks Kannada, Devanagari and Telugu,
  * shares the song, and the group is offered nothing at all. The proposal is read off the
  * letters — diacritics mean IAST or ISO, plain ASCII means ITRANS — and it is only ever
@@ -369,7 +352,7 @@ export function LyricsField({
 }) {
   const romanised = looksRomanised(lyrics);
   // Whether the member has answered this themselves, in which case the proposal below
-  // has had its say. "I would rather not say" is an answer like any other and must not
+  // has had its say. "Select a scheme" is an answer like any other and must not
   // be talked out of by a suggestion arriving a keystroke later.
   const answered = useRef(scheme !== "");
 
@@ -391,19 +374,18 @@ export function LyricsField({
           rows={5}
           value={lyrics}
           onChange={(e) => onLyrics(e.target.value)}
-          placeholder="Type the words as you know them, one line per line…"
+          placeholder="Enter lyrics, preserving line and stanza breaks."
         />
         <span className="field-hint">
-          Enter lyrics in any script. Readers can view them in the scripts you select
-          below. Only the letters change, not the meaning.
+          Transliteration changes the script while preserving the original language. It does not translate or interpret the lyrics.
         </span>
       </label>
 
-      <section className="song-lyrics-settings" aria-label="Transliteration">
+      <section hidden={!lyrics.trim()} className="song-lyrics-settings" aria-label="Transliteration">
         <h3 className="song-lyrics-settings-title">Transliteration</h3>
       {lyrics.trim().length > 0 && (
         <label className="field" style={{ textAlign: "left", width: "100%" }}>
-          <span>Language of the words (optional)</span>
+          <span>Language of the lyrics (optional)</span>
           <input
             value={language}
             onChange={(e) => onLanguage(e.target.value)}
@@ -414,7 +396,7 @@ export function LyricsField({
 
       {romanised && (
         <label className="field" style={{ textAlign: "left", width: "100%" }}>
-          <span>Roman-letter format</span>
+          <span>Romanization scheme</span>
           <select
             value={scheme}
             onChange={(e) => {
@@ -422,7 +404,7 @@ export function LyricsField({
               onScheme(e.target.value as RomanScheme | "");
             }}
           >
-            <option value="">I would rather not say</option>
+            <option value="">Select a scheme</option>
             {ROMAN_SCHEME_OPTIONS.map((option) => (
               <option key={option.id} value={option.id}>
                 {option.label} — {option.example}
@@ -502,7 +484,7 @@ function LyricScriptField({
 
   return (
     <fieldset className="field visibility-picker">
-      <legend>Offer other scripts?</legend>
+      <legend>Display scripts</legend>
       <label>
         <input
           type="radio"
@@ -513,11 +495,11 @@ function LyricScriptField({
             onChange([]);
           }}
         />
-        <span>No — just as I typed them</span>
+        <span>Original script only</span>
       </label>
       <label>
         <input type="radio" checked={wanted} onChange={() => setWanted(true)} />
-        <span>Yes — offer them in other scripts</span>
+        <span>Include other scripts</span>
       </label>
 
       {wanted && (
@@ -530,22 +512,20 @@ function LyricScriptField({
               // A script that has just been unticked cannot go on being previewed.
               if (preview && !next.includes(preview)) setPreview(null);
             }}
-            emptyNote="None chosen yet — tick the scripts your family reads."
+            emptyNote="Select one or more scripts."
           />
 
           {/* The one way ticking a script can come to nothing, said where the ticking
               happens rather than only beside the question that causes it. */}
           {needsScheme && chosen.length > 0 && (
             <p className="lyrics-nudge">
-              These words are in English letters, and you have not said which convention
-              they follow — so none of the scripts ticked here can be offered. Answer
-              “which way?” above and they all can.
+              Select a romanization scheme above to enable transliteration.
             </p>
           )}
 
           {chosen.length > 0 && (
             <label className="field">
-              <span>Preview a script (optional)</span>
+              <span>Preview transliteration (optional)</span>
               <select
                 value={preview ?? ""}
                 onChange={(event) => setPreview(event.target.value as LyricScript || null)}
@@ -609,7 +589,7 @@ function ScriptPreview({
           if (!live) return;
           setText("");
           setError(
-            err instanceof Error ? err.message : "Those words could not be written that way.",
+            err instanceof Error ? err.message : "Unable to preview the transliteration.",
           );
         })
         .finally(() => {
@@ -627,7 +607,7 @@ function ScriptPreview({
     <div className="lyrics-rendered">
       <p className="lyrics-label">{option?.label}</p>
       {busy ? (
-        <p className="muted">Writing the words in {option?.label}…</p>
+        <p className="muted">Transliterating into {option?.label}…</p>
       ) : text ? (
         <pre className="lyrics-body">{text}</pre>
       ) : (

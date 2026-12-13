@@ -20,10 +20,8 @@ final class ShareViewController: UIViewController {
             let types = provider.registeredTypeIdentifiers.compactMap { UTType($0) }
             return types.isEmpty || !types.allSatisfy { $0.conforms(to: .text) && !$0.conforms(to: .fileURL) }
         }
-        let diagnostic = "Attachments: \(providers.count); candidates: \(candidates.count). Types: " +
-            providers.prefix(8).map { $0.registeredTypeIdentifiers.prefix(8).joined(separator: ", ") }.joined(separator: " | ")
         guard candidates.count == 1, let provider = candidates.first else {
-            finish("Choose one MP4, MP3, M4A or PDF file.\n" + diagnostic)
+            finish("Choose one MP4, MP3, M4A or PDF file.")
             return
         }
         let identifier: String
@@ -47,7 +45,7 @@ final class ShareViewController: UIViewController {
             identifier = candidate
             declaredType = nil
         } else {
-            finish("Unsupported recording attachment. Try saving to Files first.\n" + diagnostic)
+            finish("Unsupported attachment. Save the file to Files and try sharing it again.")
             return
         }
         provider.loadFileRepresentation(forTypeIdentifier: identifier) { [weak self] url, error in
@@ -106,11 +104,11 @@ final class ShareViewController: UIViewController {
                     self.finish("This file is already in your inbox. Open Share & Learn to add details.", success: true)
                     return
                 }
-                self.finish(type == .pdf ? "PDF saved to the private import inbox. Open Share & Learn to add details." : (type == .mp3 || type == .mpeg4Audio) ? "Audio saved to the private import inbox. Open Share & Learn to add details." : "Video saved to the private import inbox. Open Share & Learn to add details.", success: true)
+                self.finish(type == .pdf ? "PDF saved to your shared files inbox. Open Share & Learn to add details." : (type == .mp3 || type == .mpeg4Audio) ? "Audio saved to your shared files inbox. Open Share & Learn to add details." : "Video saved to your shared files inbox. Open Share & Learn to add details.", success: true)
             } catch ImportError.size {
                 self.finish("Choose a nonempty MP4, MP3, M4A or PDF file no larger than 50 MB.")
             } catch {
-                self.finish("Unable to prepare the recording. Nothing was shared to a Circle.\n" + diagnostic)
+                self.finish("Unable to prepare the file. No content was shared.")
             }
         }
     }

@@ -57,11 +57,11 @@ interface LikeControl {
 const DISCUSSABLE: Record<DiscussionItemType, { placeholder: string; emptyInvite: string }> = {
   book: {
     placeholder: "Which chapter impacted you the most?",
-    emptyInvite: "Ask the group something about this book.",
+    emptyInvite: "Enter a question about the book.",
   },
   song: {
     placeholder: "Which raga is this based on?",
-    emptyInvite: "Ask the group which raga this is based on.",
+    emptyInvite: "Enter a question about the raga.",
   },
 };
 
@@ -103,7 +103,7 @@ function ConversationBody({
       setPrompt("");
       setStarting(false);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "That discussion could not be started.");
+      setError(err instanceof Error ? err.message : "Unable to start the discussion.");
     } finally {
       setBusy(false);
     }
@@ -137,7 +137,7 @@ function ConversationBody({
       {starting && (
         <form className="discussion-form" onSubmit={start}>
           <label className="field">
-            <span>What do you want to ask the group?</span>
+            <span>Discussion question</span>
             <input
               required
               autoFocus
@@ -218,7 +218,7 @@ export function ItemConversation({
             }}
             aria-pressed={like.on}
             disabled={!canWrite}
-            title={canWrite ? undefined : "Log in to like this"}
+            title={canWrite ? undefined : "Sign in to like this"}
           >
             👍 {like.count} {like.count === 1 ? "Like" : "Likes"}
           </button>
@@ -412,7 +412,7 @@ function DiscussionThread({
     try {
       await store.summarizeDiscussion(discussion.id);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "That discussion could not be summarised.");
+      setError(err instanceof Error ? err.message : "Unable to summarize the discussion.");
     } finally {
       setSummarizing(false);
     }

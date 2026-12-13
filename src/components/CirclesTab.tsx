@@ -338,9 +338,9 @@ function VisitorWindow({
       </div>
       <div className="join-note-actions">
         <button className="btn btn-primary" onClick={onNeedsLogin}>Create account</button>
-        <button className="btn btn-ghost" onClick={onNeedsLogin}>Log in</button>
+        <button className="btn btn-ghost" onClick={onNeedsLogin}>Sign in</button>
       </div>
-      <p className="visitor-invitation">Already invited to a Circle? Log in to get started.</p>
+      <p className="visitor-invitation">Already invited to a Circle? Sign in to get started.</p>
     </section>
   );
 }
@@ -952,8 +952,7 @@ function CircleList({
         )}
         {store.circles.length === 0 ? (
           <EmptyState glyph="👥" title="No circles yet">
-            Start one for the thing you care about — a book club, a music group, the family
-            kitchen — and invite the people who would enjoy it.
+            Create a circle and invite members.
           </EmptyState>
         ) : needle ? (
           /* Searching answers with the circles that match, flat and by name —
@@ -979,7 +978,7 @@ function CircleList({
               which door. */}
           {needle ? (
             discoverHits.length === 0 ? (
-              <p className="muted">Nothing here matches “{query}”.</p>
+              <p className="muted">No results for “{query}”.</p>
             ) : (
               <ul className="circle-rows">{discoverHits.map((circle) => hitRow(circle))}</ul>
             )
@@ -1024,9 +1023,7 @@ function CircleList({
           busy={busy === `delete:${deleting.id}`}
         >
           <p className="form-note">
-            The circle closes for everybody in it, and nothing anybody shared is deleted: a
-            share left with no circles becomes private to whoever wrote it. This cannot be
-            undone.
+            This permanently closes the circle for all members. Posts are retained. Posts shared only in this circle become private to their authors.
           </p>
           <ErrorLine message={error} />
           <div className="modal-actions">
@@ -1749,7 +1746,7 @@ function CircleDetailView({
           {invitable.length === 0 ? (
             <p className="muted">
               {store.contacts.length === 0
-                ? "Nobody else is in the group yet, so there is nobody to tick. Send a link instead — whoever opens it lands in this circle."
+                ? "Send an invitation link to add members."
                 : "Everybody you know is already in this circle, or waiting on it. A link reaches anyone else."}
             </p>
           ) : (
@@ -1822,7 +1819,7 @@ function CircleDetailView({
           <p className="section-note">
             {moderating === "app_admin"
               ? "You are seeing this as the app admin, for abuse and support."
-              : "Looking after this circle. Nobody but its keepers sees any of it."}
+              : "Circle management is visible only to authorized members."}
           </p>
 
           <h3 className="section-title">
@@ -1830,8 +1827,7 @@ function CircleDetailView({
             {openReports.length > 0 && <span className="tag tag-warn">{openReports.length}</span>}
           </h3>
           <p className="section-note">
-            What members here have flagged. Removing a post takes it out of this circle and deletes
-            nothing — the author keeps it.
+            Review reported posts. Removing a post from this circle preserves the author’s copy.
           </p>
           {openReports.length === 0 ? (
             <p className="muted">Nothing is waiting. Reports from this circle land here.</p>
@@ -1883,7 +1879,7 @@ function CircleDetailView({
             {requests.length > 0 && <span className="tag tag-warn">{requests.length}</span>}
           </h3>
           {requests.length === 0 ? (
-            <p className="muted">Nobody is waiting at the door.</p>
+            <p className="muted">No pending requests.</p>
           ) : (
             <ul className="pending-list">
               {requests.map((request) => (
@@ -1954,8 +1950,7 @@ function CircleDetailView({
               a search box and the buttons that hand out the admin role. */}
           <h3 className="section-title">Members and roles</h3>
           <p className="section-note">
-            Who is in, who looks after the circle, and who to remove — all on the Members tab, for
-            whichever circle is in view.
+            Manage circle membership and administrator roles on the Members tab.
           </p>
           <button className="btn-text" onClick={onOpenMembers}>
             Open Members →
@@ -2129,7 +2124,7 @@ function CircleDetailView({
             {feed.length === 0 ? (
               <EmptyState
                 glyph="◦"
-                title={query || chosen !== null ? "Nothing matches" : "Nothing shared here yet"}
+                title={query || chosen !== null ? "No results" : "Nothing shared here yet"}
               >
                 {query || chosen !== null ? (
                   <button
@@ -2197,8 +2192,7 @@ function CircleDetailView({
           busy={busy === `delete:${circle.id}`}
         >
           <p className="form-note">
-            The circle closes for everybody in it, and nothing anybody shared is deleted: a share
-            left with no circles becomes private to whoever wrote it. This cannot be undone.
+            This permanently closes the circle for all members. Posts are retained. Posts shared only in this circle become private to their authors.
           </p>
           <ErrorLine message={error} />
           <div className="modal-actions">

@@ -145,7 +145,7 @@ export function BookmarkModal({
             placeholder="https://example.com/page"
           />
           <span className="field-hint">
-            Paste the whole address. Anything that is not a web page is turned away.
+            Enter the full web address, including https:// or http://.
           </span>
         </label>
         <VisibilityPicker

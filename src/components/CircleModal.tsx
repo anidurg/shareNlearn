@@ -60,17 +60,17 @@ const PRIVACY: { value: CirclePrivacy; label: string; hint: string }[] = [
   {
     value: "private",
     label: "Private",
-    hint: "Invite only. The circle does not show up for anybody you have not invited.",
+    hint: "Only invited members can find and join this circle.",
   },
   {
     value: "discoverable",
     label: "Ask to Join",
-    hint: "Anyone in the group can find it and ask to join. You decide who comes in.",
+    hint: "Members can find this circle and request approval to join.",
   },
   {
     value: "public",
     label: "Open to All",
-    hint: "Listed for everybody, and anyone in the group can join it on the spot — no approval needed.",
+    hint: "Any member can find and join this circle without approval.",
   },
 ];
 
@@ -263,7 +263,7 @@ export function CircleModal({
 
     // Nothing ticked would leave a circle with nowhere to share anything.
     if (!editing && picked.length === 0 && custom.length === 0) {
-      setError("Pick at least one thing this circle is for.");
+      setError("Select at least one category.");
       return;
     }
 
@@ -326,7 +326,7 @@ export function CircleModal({
         <textarea
           value={description}
           onChange={(e) => setDescription(e.target.value)}
-          placeholder="What this circle is for, and who it is for."
+          placeholder="Describe the purpose and audience of this circle."
           rows={3}
           maxLength={600}
         />
@@ -366,9 +366,7 @@ export function CircleModal({
               ))}
             </select>
             <p className="field-hint">
-              A branch belongs to another circle organisationally and nothing more — it keeps its
-              own members, admins, categories and posts, and joining one is not joining the other.
-              You can call it just “Austin”; the circle above it supplies the rest.
+              A branch has separate members, administrators, categories and posts. Membership in the parent circle and the branch is independent.
             </p>
           </label>
         ))}
@@ -425,8 +423,7 @@ export function CircleModal({
         <fieldset className="field">
           <legend>What this circle is for</legend>
           <p className="field-hint">
-            Only what you tick can be shared here. You can change this later, and switching a
-            category off never deletes what is already in it.
+            Select the categories members can share. Disabling a category preserves existing posts.
           </p>
           <div className="category-picker">
             {BUILT_IN_CATEGORIES.map((entry) => (
@@ -570,8 +567,7 @@ export function CircleModal({
           <legend>Invite from your contacts</legend>
           {contacts.length === 0 ? (
             <p className="field-hint">
-              Nobody else is in the group yet. Once the circle exists, “Invite people” on its page
-              gives you a link that brings a friend straight into it.
+              After creating the circle, select “Invite people” to send an invitation link.
             </p>
           ) : (
             <div className="contact-list">

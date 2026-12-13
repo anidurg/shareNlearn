@@ -1,7 +1,7 @@
 {
   "name": "Share & Learn",
   "short_name": "Share&Learn",
-  "description": "A members-only room for the group: share songs, recipes, fun facts, words, books and traditional remedies, and keep what you love in your own library.",
+  "description": "Organize recordings, documents, recipes and books, share them with your circles and save items in your library.",
   "id": "/",
   "start_url": "/#/circles",
   "scope": "/",

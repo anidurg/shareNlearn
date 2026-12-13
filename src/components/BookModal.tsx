@@ -315,7 +315,7 @@ export function BookModal({
             </div>
           ))}
           <span className="field-hint">
-            Press + for every extra line you want to keep. The group sees them all together.
+            Select + to add another entry.
           </span>
         </div>
 

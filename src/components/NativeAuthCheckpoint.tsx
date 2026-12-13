@@ -287,12 +287,12 @@ export function NativeAuthCheckpoint({children}: {children: React.ReactNode}) {
       <h2 className="modal-title">Share &amp; Learn</h2>
       <div className="modal-body" style={{ minHeight: 0 }}>
       {!ready ? <p>Checking your session…</p> : <form className="auth-form" onSubmit={submit}>
-        <p>Use an existing test account.</p>
+        <p>Sign in to Share &amp; Learn.</p>
         {google && <button type="button" className="btn" disabled={busy} onClick={() => void loginGoogle()}>Continue with Google</button>}
         <label className="field"><span>Email address</span><input type="email" autoComplete="email" required value={email} onChange={e => setEmail(e.target.value)} /></label>
         <label className="field"><span>Password</span><input type="password" autoComplete="current-password" required value={password} onChange={e => setPassword(e.target.value)} /></label>
-        <p className="auth-hint">This test app keeps your session in the device Keychain until you sign out.</p>
-        <button className="btn btn-primary" disabled={busy} type="submit">{busy ? "One moment…" : "Log in"}</button>
+        <p className="auth-hint">Your session is stored in the iOS Keychain until you sign out.</p>
+        <button className="btn btn-primary" disabled={busy} type="submit">{busy ? "Signing in…" : "Sign in"}</button>
       </form>}
       {error && <p role="alert" className="form-error">{error}</p>}
       </div>

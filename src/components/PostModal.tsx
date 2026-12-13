@@ -139,7 +139,7 @@ export function PostModal({
             rows={6}
             value={body}
             onChange={(e) => setBody(e.target.value)}
-            placeholder="What happened, what to bring, what to remember for next time."
+            placeholder="Enter the post details."
           />
         </label>
 

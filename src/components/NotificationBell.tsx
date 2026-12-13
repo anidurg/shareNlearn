@@ -71,7 +71,7 @@ export function NotificationBell({ notifications }: NotificationBellProps) {
         <div className="bell-dropdown">
           <p className="bell-heading">Recent activity</p>
           {notifications.length === 0 ? (
-            <p className="bell-empty">No uploads yet — be the first to share a recording.</p>
+            <p className="bell-empty">No uploads yet.</p>
           ) : (
             <ul className="bell-list">
               {notifications.map((n) => (

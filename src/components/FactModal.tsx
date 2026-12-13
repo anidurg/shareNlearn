@@ -153,7 +153,7 @@ export function FactModal({
             placeholder="A documentary, a book, a friend…"
           />
           <span className="field-hint">
-            Adding a source helps everyone check a fact before repeating it.
+            Include a source so readers can verify the information.
           </span>
         </label>
         <VisibilityPicker
@@ -169,7 +169,7 @@ export function FactModal({
         <PhotoField
           photos={photos}
           onChange={setPhotos}
-          hint="Optional. A picture that shows what you mean."
+          hint="Add an image (optional)."
         />
         <ErrorLine message={error} />
         <button type="submit" className="btn btn-primary" disabled={busy}>

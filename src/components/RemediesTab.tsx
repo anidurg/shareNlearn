@@ -137,7 +137,7 @@ export function RemediesTab({
     return (
       <>
         <EmptyState glyph="◦" title="That remedy is not available">
-          It may have been removed, or kept private by whoever shared it.
+          This item may be private or deleted.
         </EmptyState>
         <MissingItemBack
           store={store}
@@ -214,7 +214,7 @@ export function RemediesTab({
           <PhotoGallery photos={open.photos} title={open.title} />
 
           <ExperienceSection
-            title="Experiences & anything else added"
+            title="Discussion"
             ownerId={open.memberId}
             canManage={canManageShare(store, userId, open)}
             experiences={open.experiences}
@@ -272,8 +272,8 @@ export function RemediesTab({
         title="🌱 Traditional Remedies"
         subtitle={
           currentCircle
-            ? `The things ${currentCircle.name} reaches for first — written down before they are forgotten.`
-            : "The things families reach for first — written down before they are forgotten."
+            ? `Traditional remedies shared in ${currentCircle.name}.`
+            : "Browse and share traditional remedies."
         }
         actions={
           userId ? (
@@ -285,7 +285,7 @@ export function RemediesTab({
             </button>
           ) : (
             <button className="btn btn-primary" onClick={onNeedsLogin}>
-              Log in to share
+              Sign in to share
             </button>
           )
         }
@@ -340,13 +340,13 @@ export function RemediesTab({
           title={currentCircle ? `No remedies in ${currentCircle.name} yet` : "No remedies yet"}
         >
           {userId
-            ? "Start with the one you were given as a child — honey and ginger for a sore throat counts."
-            : "Log in to see the remedies members have shared, and to add your own."}
+            ? "Add a traditional remedy."
+            : "Sign in to view and share traditional remedies."}
         </EmptyState>
       )}
 
       {here.length > 0 && remedies.length === 0 && (
-        <EmptyState glyph="◦" title="Nothing matches that">
+        <EmptyState glyph="◦" title="No matching remedies">
           Try another ailment, ingredient, or member.
         </EmptyState>
       )}

@@ -35,7 +35,7 @@ export function ScriptPicker({
   options,
   chosen,
   onChange,
-  emptyNote = "None chosen yet — tick the scripts your people read.",
+  emptyNote = "Select one or more scripts.",
 }: {
   options: readonly ScriptChoice[];
   chosen: readonly string[];

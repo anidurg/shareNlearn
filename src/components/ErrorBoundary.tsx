@@ -64,7 +64,7 @@ export function AppCrashNote() {
         <p className="empty-glyph">😕</p>
         <h2>Something went wrong on this screen</h2>
         <p className="muted">
-          Nothing you shared or saved has been lost. Reloading usually clears it.
+          Reload the page to try again.
         </p>
         <div className="empty-actions">
           <button className="primary" onClick={() => window.location.reload()}>

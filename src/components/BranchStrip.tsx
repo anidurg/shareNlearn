@@ -46,7 +46,7 @@ export function BranchStrip({ parent, store, onSwitch }: Props) {
       const result = await store.joinCircle(circle.id);
       if (result.joined) onSwitch(circle.id);
     } catch {
-      setError(`${circle.name} could not be opened just now.`);
+      setError(`${circle.name} could not be opened. Try again.`);
     } finally {
       setBusy(null);
     }

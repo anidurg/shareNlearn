@@ -155,9 +155,9 @@ export function MembersTab({
     return (
       <>
         <TabHeader title="Members" subtitle="Who is in the circle you are looking at." />
-        <EmptyState glyph="🧑‍🤝‍🧑" title="Log in to see who is here">
+        <EmptyState glyph="🧑‍🤝‍🧑" title="Sign in to see who is here">
           <button className="btn btn-primary" onClick={onNeedsLogin}>
-            Log in
+            Sign in
           </button>
         </EmptyState>
       </>
@@ -178,8 +178,7 @@ export function MembersTab({
         <>
           <TabHeader title="Members" subtitle="The people in the circles you are in." />
           <EmptyState glyph="👥" title="No circle yet">
-            Members are the people you share a circle with, so there has to be one to look at. Find
-            a circle to join, and its people are here.
+            Join a circle to view its members.
             <span className="empty-actions">
               <button className="btn btn-primary" onClick={onOpenCircles}>
                 Find a circle

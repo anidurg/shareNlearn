@@ -50,7 +50,7 @@ function IosInstallSteps({ onClose }: { onClose: () => void }) {  return (
         </li>
       </ol>
       <p className="card-meta">
-        You stay logged in, and everything the group shares is there the next time you open it.
+        Open Share &amp; Learn from your Home Screen.
       </p>
       <button className="btn btn-primary" onClick={onClose}>
         Got it
@@ -94,7 +94,7 @@ function IosInstallSteps({ onClose }: { onClose: () => void }) {  return (
         <div className="install-banner-copy">
           <p className="install-banner-title">Keep Share &amp; Learn on your phone</p>
           <p className="install-banner-text">
-            Install it once and it opens like an app — full screen, one tap from your Home Screen.
+            Add Share &amp; Learn to your Home Screen for quick access.
           </p>
         </div>
         <div className="install-banner-actions">
@@ -128,8 +128,7 @@ export function InstallCard() {
   if (state === "installed") {
     return (
       <p className="card-meta">
-        Share &amp; Learn is installed on this device — it opens full screen, straight from your Home
-        Screen.
+        Share &amp; Learn is installed on this device.
       </p>
     );
   }
