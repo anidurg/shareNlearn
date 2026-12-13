@@ -37,7 +37,7 @@ export default async (_req: Request, context: Context) => {
   if (songId === null) return badRequest("Invalid song id.");
 
   const { script } = context.params;
-  if (!isLyricScript(script)) return badRequest("That is not a script this app writes.");
+  if (!isLyricScript(script)) return badRequest("Unsupported target script.");
 
   const user = await admittedUser();
   if (!user) return unauthorized();
@@ -47,7 +47,7 @@ export default async (_req: Request, context: Context) => {
 
   if (!song.lyrics) {
     return badRequest(
-      "This song has no words written down yet. Whoever shared it can add them, and then it can be read in any script.",
+      "No lyrics available for transliteration.",
     );
   }
 
@@ -65,7 +65,7 @@ export default async (_req: Request, context: Context) => {
   // every script the words allow still stands.
   const readInto = readIntoOf(words.readInto);
   if (readInto !== null && !readInto.includes(script)) {
-    return badRequest("This recording is not offered in that script.");
+    return badRequest("This script is unavailable for these lyrics.");
   }
 
   // And which scripts the Songs category offers at all is the app admin's, so a script
@@ -73,7 +73,7 @@ export default async (_req: Request, context: Context) => {
   // from the links a reader is drawn.
   const enabled = await songScripts();
   if (!enabled.includes(script)) {
-    return badRequest("That script is not switched on for songs.");
+    return badRequest("This script is disabled for songs.");
   }
 
   // Already made from exactly these words: the cache is the answer, and nothing is
@@ -95,15 +95,15 @@ export default async (_req: Request, context: Context) => {
   ) {
     return badRequest(
       needsScheme(words.lyrics, words.lyricsScheme)
-        ? "These words are typed in English letters, and nothing has said which convention they follow — so they cannot be converted exactly. Whoever shared the recording can pick a convention under Edit."
-        : "These words cannot be written in that script.",
+        ? "Transliteration requires a romanization scheme in the song settings."
+        : "Transliteration is unavailable for this script.",
     );
   }
 
   const rendered = await renderLyricScript(words, script);
   if (!rendered) {
     return Response.json(
-      { error: "Those lyrics could not be written in that script just now. Try again in a moment." },
+      { error: "Unable to transliterate the lyrics. Try again." },
       { status: 502 },
     );
   }

@@ -259,7 +259,7 @@ export function WordModal({
             rows={2}
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
-            placeholder="Where it comes from, when to use it, who says it."
+            placeholder="Origin and usage"
           />
         </label>
         <label className="field">
@@ -272,14 +272,13 @@ export function WordModal({
         </label>
         {word ? (
           <p className="field-hint">
-            Language connections live on the word itself, so anybody it reaches can offer one.
+            Members can add language connections on the word page.
           </p>
         ) : (
           <div className="field connection-field">
             <span className="field-label">Language connections (optional)</span>
             <span className="field-hint">
-              The same idea in other tongues — Greek osteon, German Knochen, Hindi अस्थि. Members
-              can add more later.
+              Add equivalent words in other languages, such as Greek osteon, German Knochen or Hindi अस्थि.
             </span>
 
             {connections.map((draft) => (
@@ -303,7 +302,7 @@ export function WordModal({
                     value={draft.language}
                     onChange={(value) => editDraft(draft.key, { language: value })}
                     emptyLabel="Pick a language"
-                    placeholder="Which language?"
+                    placeholder="Language"
                   />
                   <label className="field">
                     <span>The word in that language</span>

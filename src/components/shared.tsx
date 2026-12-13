@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useId, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   MAX_PHOTOS_PER_ITEM,
   NO_SHELF,
@@ -36,6 +36,7 @@ export function Modal({
   busy?: boolean;
   children: ReactNode;
 }) {
+  const titleId = useId();
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       if (e.key === "Escape" && !busy) onClose();
@@ -65,12 +66,12 @@ export function Modal({
         onClose();
       }}
     >
-      <div className="modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
+      <div className="modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-labelledby={titleId} aria-modal="true">
         <button className="modal-close" onClick={onClose} aria-label="Close" disabled={busy}>
           ×
         </button>
         <p className="modal-eyebrow">{eyebrow}</p>
-        <h2 className="modal-title">{title}</h2>
+        <h2 id={titleId} className="modal-title">{title}</h2>
         {/* The body scrolls on its own so a long form stays reachable on a phone. */}
         <div className="modal-body">{children}</div>
       </div>
@@ -691,14 +692,14 @@ export function VisibilityPicker({
       )}
       <label>
         <input type="radio" checked={value === "private"} onChange={() => choose("private")} />
-        <span>Private — only me</span>
+        <span>Private</span>
       </label>
       {picking && value === "private" && (
-        <p className="field-hint">Tick a circle above to share this with it.</p>
+        <p className="field-hint">Select a circle to share this item.</p>
       )}
       {picking && value === "shared" && circleIds.length > 0 && (
         <p className="field-hint">
-          Only these circles will see it, and only the members who are in them.
+          Visible to members of the selected circles.
         </p>
       )}
     </fieldset>
@@ -715,8 +716,8 @@ export function VisibilityPicker({
 export function PhotoField({
   photos,
   onChange,
-  label = "Photos",
-  hint = "Optional. Add as many as you like.",
+  label = "Photos (optional)",
+  hint = "",
 }: {
   photos: ItemPhoto[];
   onChange: (next: ItemPhoto[]) => void;
@@ -789,11 +790,13 @@ export function PhotoField({
         disabled={busy || room <= 0}
         onClick={() => inputRef.current?.click()}
       >
-        {busy ? "Adding…" : photos.length === 0 ? "+ Add a photo" : "+ Add another photo"}
+        {busy ? "Adding…" : photos.length === 0 ? "Add photo" : "Add another photo"}
       </button>
-      <span className="field-hint">
-        {room <= 0 ? `That is all ${MAX_PHOTOS_PER_ITEM} photos.` : hint}
-      </span>
+      {(room <= 0 || hint) && (
+        <span className="field-hint">
+          {room <= 0 ? `Photo limit reached (${MAX_PHOTOS_PER_ITEM}).` : hint}
+        </span>
+      )}
       <ErrorLine message={error} />
     </div>
   );

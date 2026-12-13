@@ -77,12 +77,12 @@ export function LearnTab({
         subtitle={
           currentCircle
             ? `Fun facts and new words ${currentCircle.name} picked up.`
-            : "Fun facts and new words the group picked up."
+            : "Explore facts and vocabulary shared by members."
         }
         actions={
           !userId ? (
             <button className="btn btn-primary" onClick={onNeedsLogin}>
-              Log in to share
+              Sign in to share
             </button>
           ) : (
             onFacts && (
@@ -135,11 +135,11 @@ export function LearnTab({
             >
               {userId
                 ? "Learned something surprising today? Write it down."
-                : "Log in to see the fun facts members have shared, and to add your own."}
+                : "Sign in to see the fun facts members have shared, and to add your own."}
             </EmptyState>
           )}
           {hereFacts.length > 0 && facts.length === 0 && (
-            <EmptyState glyph="◦" title={`Nothing matches “${query.trim()}”`} />
+            <EmptyState glyph="◦" title={`No results for “${query.trim()}”`} />
           )}
           <div className="card-list">
             {facts.map((fact) => (

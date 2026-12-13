@@ -177,7 +177,7 @@ export function BookModal({
 
   return (
     <Modal
-      eyebrow="On your shelf"
+      eyebrow="Books"
       title={book ? "Edit book" : "Add a book you read"}
       onClose={onClose}
       busy={busy}
@@ -225,7 +225,7 @@ export function BookModal({
             value={language}
             onChange={setLanguage}
             emptyLabel="Not sure"
-            placeholder="Which language?"
+            placeholder="Language"
           />
         </div>
         <ChoiceField
@@ -268,13 +268,13 @@ export function BookModal({
             onChange={(e) => setReview(e.target.value)}
           />
           <span className="field-hint">
-            A line about why you liked it is what makes someone else pick it up.
+            Include a brief assessment of the book.
           </span>
         </label>
-        <div className="field quotes-field" role="group" aria-label="Lines worth remembering">
+        <div className="field quotes-field" role="group" aria-label="Quotations">
           <div className="quotes-head">
             <span className="quotes-title">
-              A line worth remembering (optional)
+              Quotation (optional)
               {filledQuotes.length > 1 && (
                 <span className="quote-count">{filledQuotes.length}</span>
               )}
@@ -315,7 +315,7 @@ export function BookModal({
             </div>
           ))}
           <span className="field-hint">
-            Press + for every extra line you want to keep. The group sees them all together.
+            Select + to add another entry.
           </span>
         </div>
 

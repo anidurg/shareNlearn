@@ -119,7 +119,7 @@ export function RemedyModal({
 
   return (
     <Modal
-      eyebrow={remedy ? "Your remedy" : "Passed down to you"}
+      eyebrow="Traditional remedies"
       title={remedy ? "Edit remedy" : "Share a traditional remedy"}
       onClose={onClose}
       busy={busy}
@@ -203,7 +203,7 @@ export function RemedyModal({
             value={passedDownFrom}
             onChange={(e) => setPassedDownFrom(e.target.value)}
           />
-          <span className="field-hint">Credit whoever taught it to you.</span>
+          <span className="field-hint">Credit the source of the remedy.</span>
         </label>
         <label className="field">
           <span>Notes (optional)</span>

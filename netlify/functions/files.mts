@@ -1,5 +1,5 @@
 import type { Config } from "@netlify/functions";
-import { randomUUID } from "node:crypto";
+import { attachmentId } from "../lib/attachment-id.js";
 import { admittedUser } from "../lib/access.js";
 import {
   ATTACHMENT_REFUSAL,
@@ -66,7 +66,7 @@ export default async (req: Request) => {
 
   // One path segment, and it carries who uploaded it: only that member may put it
   // on a share of their own.
-  const key = attachmentKeyFor(user, randomUUID());
+  const key = attachmentKeyFor(user, attachmentId(user.id, name, kind.contentType, bytes));
   await attachmentStore().set(key, bytes, {
     metadata: { contentType: kind.contentType, name },
   });

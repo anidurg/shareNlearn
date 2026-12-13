@@ -23,7 +23,7 @@ export default async (req: Request) => {
   if (!body) return badRequest("Expected a JSON body.");
 
   if (!isExperienceItemType(body.itemType)) {
-    return badRequest("Experiences can only be added to a recipe or a remedy.");
+    return badRequest("Comments can only be added to a recipe or a remedy.");
   }
 
   const itemId = Number(body.itemId);
@@ -33,14 +33,14 @@ export default async (req: Request) => {
   if (!share) return notFound(body.itemType === "recipe" ? "Recipe" : "Remedy");
 
   const values = experienceFrom(body);
-  if (!values) return badRequest("Write what happened when you tried it.");
+  if (!values) return badRequest("Enter a comment.");
 
   const refused = unsafeText(values.body);
   if (refused) return refused;
 
   const experience = await addExperience(body.itemType, itemId, values, user);
   if (!experience) {
-    return badRequest(`A share can hold ${MAX_EXPERIENCES_PER_ITEM} experiences and tips.`);
+    return badRequest(`Each item supports up to ${MAX_EXPERIENCES_PER_ITEM} comments.`);
   }
 
   return Response.json({ experience }, { status: 201 });

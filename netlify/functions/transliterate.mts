@@ -48,17 +48,17 @@ export default async (req: Request) => {
   // guessed at.
   const said = isRomanScheme(from) || isIndicScript(from);
   if (from !== undefined && from !== null && from !== "" && from !== "auto" && !said) {
-    return badRequest("That is not a way of writing this app can read.");
+    return badRequest("Unsupported source script or romanization scheme.");
   }
   // A target may be a roman convention as well as a script, because the same table run
   // the other way is what somebody handed a verse in letters they cannot read wants:
   // the sounds of it in the alphabet they can.
   if (!isIndicScript(to) && !isRomanScheme(to)) {
-    return badRequest("That is not a script this app writes.");
+    return badRequest("Unsupported target script.");
   }
 
   const source = text(body.text).slice(0, MAX_TRANSLITERATION_SOURCE);
-  if (source.length === 0) return badRequest("There is nothing to convert yet.");
+  if (source.length === 0) return badRequest("Enter text to transliterate.");
 
   const converted = said
     ? await transliterate({ source, from: from as TransliterationSource, to })
@@ -70,7 +70,7 @@ export default async (req: Request) => {
     return Response.json(
       {
         error:
-          "That could not be converted just now. What you typed is still here — try again in a moment.",
+          "Unable to transliterate the text. Try again.",
       },
       { status: 502 },
     );

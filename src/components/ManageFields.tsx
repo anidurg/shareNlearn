@@ -307,9 +307,7 @@ export function ManageFields({
           }
         >
           <p>
-            Every answer anybody gave to it goes too, and nothing else on their entries changes. If
-            you only want the form to stop asking, disable it instead — the answers keep, and
-            enabling it again brings them with it.
+            Deleting this field permanently removes its answers. Other fields are unaffected. Disable the field to retain its answers for future use.
           </p>
         </ManageConfirm>
       </div>
@@ -564,7 +562,7 @@ function FieldForm({
           <span className="field-hint">
             One per line, in the order they should be offered.
             {kind === "multiselect"
-              ? " Members can tick as many as apply."
+              ? " Members can select multiple options."
               : " Members pick exactly one."}
           </span>
         </label>

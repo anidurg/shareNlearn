@@ -155,9 +155,9 @@ export function MembersTab({
     return (
       <>
         <TabHeader title="Members" subtitle="Who is in the circle you are looking at." />
-        <EmptyState glyph="🧑‍🤝‍🧑" title="Log in to see who is here">
+        <EmptyState glyph="🧑‍🤝‍🧑" title="Sign in to see who is here">
           <button className="btn btn-primary" onClick={onNeedsLogin}>
-            Log in
+            Sign in
           </button>
         </EmptyState>
       </>
@@ -178,8 +178,7 @@ export function MembersTab({
         <>
           <TabHeader title="Members" subtitle="The people in the circles you are in." />
           <EmptyState glyph="👥" title="No circle yet">
-            Members are the people you share a circle with, so there has to be one to look at. Find
-            a circle to join, and its people are here.
+            Join a circle to view its members.
             <span className="empty-actions">
               <button className="btn btn-primary" onClick={onOpenCircles}>
                 Find a circle
@@ -221,12 +220,12 @@ export function MembersTab({
           )}
 
           {roll && roll.length > 0 && shared.length === 0 && (
-            <p className="muted">Nobody here matches “{query.trim()}”.</p>
+            <p className="muted">No members match “{query.trim()}”.</p>
           )}
 
           {roll && roll.length === 0 && (
             <p className="muted">
-              Nobody else is in your circles yet. Invite somebody, and they are here.
+              No other members in your circles.
             </p>
           )}
 
@@ -301,7 +300,7 @@ export function MembersTab({
           </h2>
           {requests.length === 0 ? (
             <p className="muted">
-              Nobody is waiting. When somebody asks to join {currentCircle.name}, they appear here.
+              No pending requests for {currentCircle.name}.
             </p>
           ) : (
             <ul className="pending-list">
@@ -389,7 +388,7 @@ export function MembersTab({
         )}
 
         {detail && detail.members.length > 0 && members.length === 0 && (
-          <p className="muted">Nobody here matches “{query.trim()}”.</p>
+          <p className="muted">No members match “{query.trim()}”.</p>
         )}
 
         <ul className="member-list">

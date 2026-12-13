@@ -92,7 +92,7 @@ export function CircleMenu({
   // it rather than in it, so neither the heading nor the "All circles" entry
   // claims something they have not got: no membership, and no listing to widen
   // to. Read off the role the server sent rather than off whether somebody is
-  // logged in, so this component still knows nothing about accounts.
+  // signed in, so this component still knows nothing about accounts.
   const isMember = circles.some((circle) => circle.role);
   const mineLabel = isMember ? "My circles" : "Circle";
 
@@ -181,8 +181,7 @@ export function MyCircles({
 
       {circles.length === 0 ? (
         <p className="card-meta">
-          You are not in a circle yet. A circle is the audience for everything you share, and it
-          decides what your home page holds.
+          Join a circle to view its categories and share content.
         </p>
       ) : (
         <ul className="my-circles">
@@ -240,8 +239,7 @@ export function MyCircles({
         + Start a circle
       </button>
       <p className="card-meta">
-        Switching circles changes what your home page holds — its categories, what you can share,
-        and the shares underneath.
+        Switch circles to view the selected circle’s content and categories.
       </p>
     </section>
   );

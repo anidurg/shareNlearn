@@ -553,7 +553,7 @@ export function FolderPage({
             </div>
           ) : (
             <p className="muted">
-              No subfolders here. Add one from Manage folders to break this folder up.
+              No subfolders. Select Manage folders to add one.
             </p>
           )}
         </section>
@@ -663,13 +663,13 @@ export function FolderPage({
         )}
 
         {entries.length === 0 ? (
-          <EmptyState glyph="◦" title="Nothing here yet">
+          <EmptyState glyph="◦" title="No items yet">
             {canContribute
               ? `Share the first thing into ${here.name}.`
               : "Nothing has been shared into this folder."}
           </EmptyState>
         ) : listed.length === 0 ? (
-          <EmptyState glyph="◦" title="Nothing matches">
+          <EmptyState glyph="◦" title="No results">
             <button
               className="btn-text"
               onClick={() => {
@@ -901,9 +901,7 @@ export function FolderManager({
         </button>
       </div>
       <p className="muted">
-        Rearranging never deletes anything anybody shared. Moving a folder takes what is inside it
-        along, hiding one takes it off the circle page and keeps it, and deleting one moves its
-        subfolders up a level.
+        Moving a folder includes its contents. Hiding removes it from the circle page. Deleting moves subfolders up one level and preserves posts.
       </p>
 
       <ErrorLine message={removingFolder ? null : error} />

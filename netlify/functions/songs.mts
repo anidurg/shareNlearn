@@ -95,13 +95,13 @@ export default async (req: Request) => {
   if (folderChoices instanceof Response) return folderChoices;
 
   const songName = text(body.songName);
-  if (!songName) return badRequest("A song needs a title.");
+  if (!songName) return badRequest("Enter a song title.");
 
   // The whole of this share. A recording may be humming with no words; a song with
   // no recording is only a song at all because of them, so here they are required.
   const lyrics = lyricsFrom(body.lyrics);
   if (!lyrics) {
-    return badRequest("Add the words, or record or upload the song itself.");
+    return badRequest("Enter lyrics, record audio or upload a recording.");
   }
   const lyricsLanguage = lyricsLanguageFrom(body.lyricsLanguage);
   const lyricsScheme = lyricsSchemeFrom(body.lyricsScheme);
@@ -119,7 +119,7 @@ export default async (req: Request) => {
   const fields = visibility === "shared" ? await fieldsForBuiltIn("song", wanted) : [];
   const answers = answersFrom(body) ?? new Map<number, string>();
   const missing = missingRequired(fields, answers);
-  if (missing) return badRequest(`${missing.label} is needed.`);
+  if (missing) return badRequest(`${missing.label} is required.`);
   // Every upload on the share added up, which no per-field ceiling can see.
   const tooMuch = tooMuchUploaded(fields, answers);
   if (tooMuch) return tooMuch;

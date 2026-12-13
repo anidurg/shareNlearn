@@ -1,0 +1,11 @@
+[build]
+  command = "node prepare-api.mjs && npm run build"
+  publish = "dist"
+  functions = "netlify/functions"
+[[headers]]
+  for = "/*"
+  [headers.values]
+    Cache-Control = "no-store"
+    Referrer-Policy = "no-referrer"
+    X-Content-Type-Options = "nosniff"
+    X-Frame-Options = "DENY"

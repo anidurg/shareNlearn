@@ -111,7 +111,7 @@ import { EmptyState } from "./shared";
  * two, and answers a refusal rather than a kind.
  */
 function attachmentPlan(
-  file: File,
+  file: IncomingFile["file"],
 ):
   | { uploadKind: UploadKind; fileType: FieldFileType | null; ceiling: number }
   | { refusal: string } {
@@ -253,7 +253,7 @@ export function IncomingShareScreen({
 
   /*
    * Uploading them, which waits for a session: a share sheet reaches whoever the
-   * device handed it to, and that may be somebody who has not logged in yet. The
+   * device handed it to, and that may be somebody who has not signed in yet. The
    * bytes sit in the mailbox until they have, and then go up through the same
    * call `PhotoField` makes — one request per picture, each shrunk in a canvas
    * first, because that is what the 6 MB request ceiling allows.
@@ -277,7 +277,7 @@ export function IncomingShareScreen({
         }
       } catch (error) {
         setPhotoError(
-          error instanceof Error ? error.message : "That photo could not be kept.",
+          error instanceof Error ? error.message : "Unable to save the photo.",
         );
       } finally {
         // Whatever did arrive is still worth attaching, exactly as `PhotoField`
@@ -296,6 +296,9 @@ export function IncomingShareScreen({
    * rather than a fresh object on every keystroke in the Title field.
    */
   const incoming = files[0] ?? null;
+  const nativeImport = !!incoming?.loadFile;
+  const [uploadRequested, setUploadRequested] = useState(false);
+  const [previewError, setPreviewError] = useState(false);
   const plan = useMemo(() => (incoming ? attachmentPlan(incoming.file) : null), [incoming]);
   /*
    * Why this file is not going anywhere, if it is not — read before a byte is
@@ -332,29 +335,35 @@ export function IncomingShareScreen({
   const attachStarted = useRef(false);
   useEffect(() => {
     if (!user || !incoming || !plan || "refusal" in plan || refusal) return;
+    if (nativeImport && !uploadRequested) return;
     if (attachStarted.current) return;
     attachStarted.current = true;
     setAttaching(true);
     void (async () => {
       try {
+        const file = incoming.loadFile ? await incoming.loadFile() : incoming.file;
         const kept =
           plan.uploadKind === "audio"
-            ? await uploadFieldAudio(incoming.file, { name: incoming.file.name })
+            ? await uploadFieldAudio(file, { name: file.name })
             : plan.uploadKind === "video"
-              ? await uploadFieldVideo(incoming.file)
-              : await uploadFieldFile(incoming.file, {
+              ? await uploadFieldVideo(file)
+              : await uploadFieldFile(file, {
                 types: plan.fileType ? [plan.fileType] : undefined,
               });
         setAttachment({ file: kept, uploadKind: plan.uploadKind, fileType: plan.fileType });
       } catch (error) {
+        if (nativeImport) {
+          setUploadRequested(false);
+          attachStarted.current = false;
+        }
         setAttachError(
-          error instanceof Error ? error.message : "That file could not be kept.",
+          error instanceof Error ? error.message : "Unable to save the file.",
         );
       } finally {
         setAttaching(false);
       }
     })();
-  }, [user, incoming, plan, refusal]);
+  }, [user, incoming, plan, refusal, nativeImport, uploadRequested]);
 
   const prefill: SharePrefill = {
     title: title.trim(),
@@ -369,7 +378,10 @@ export function IncomingShareScreen({
    * that hold no pictures are not on the list — the photo is the reason the app
    * was opened, and a content type that would silently drop it is not an answer.
    */
-  const offered = images.length > 0
+
+  const offered = nativeImport
+    ? categories.filter(category => attachment && categoryTakesAttachment(category, attachment))
+    : images.length > 0
     ? categories.filter((category) => takesPhotos(category.itemType))
     : categories;
 
@@ -398,11 +410,22 @@ export function IncomingShareScreen({
   return (
     <section className="incoming-screen">
       <p className="join-eyebrow">Shared with Share &amp; Learn</p>
-      <h1 className="join-title">Keep this in a circle</h1>
+      <h1 className="join-title">{nativeImport ? "Add details" : "Share with a circle"}</h1>
+      {nativeImport && incoming && <>
+        <p className="file-chosen">{incoming.name} · {formatBytes(incoming.file.size)}</p>
+        <div className="join-actions">
+          <button className="btn" onClick={() => {
+            setPreviewError(false);
+            void incoming.preview?.().catch(() => setPreviewError(true));
+          }}>Preview</button>
+          <button className="btn-text" disabled={attaching} onClick={onDismiss}>Not now</button>
+        </div>
+        {previewError && <p role="alert">Could not preview this file.</p>}
+      </>}
       <p className="join-copy">
-        {arrived
-          ? "This came from the app you shared it from. Tidy it up if you like, choose where it belongs, then pick what kind of thing it is."
-          : "Nothing came through with the share, which some apps do. Paste the link or the words here instead, choose where it belongs, then pick what kind of thing it is."}
+        {nativeImport ? "Select a circle and folder. Upload the file, then select a category and save." : arrived
+          ? "Review the details and select a destination."
+          : "Enter a link or text to share."}
       </p>
 
       <label className="field">
@@ -410,11 +433,11 @@ export function IncomingShareScreen({
         <input
           value={title}
           onChange={(event) => setTitle(event.target.value)}
-          placeholder="What is it?"
+          placeholder="Enter a title"
         />
       </label>
 
-      <label className="field">
+      {!nativeImport && <label className="field">
         <span className="field-label">Link</span>
         <input
           value={url}
@@ -422,15 +445,15 @@ export function IncomingShareScreen({
           placeholder="https://"
           inputMode="url"
         />
-      </label>
+      </label>}
 
       <label className="field">
-        <span className="field-label">Anything else</span>
+        <span className="field-label">Note (optional)</span>
         <textarea
           value={note}
           onChange={(event) => setNote(event.target.value)}
           rows={4}
-          placeholder="Whatever came with it, or a note of your own."
+          placeholder="Add a note"
         />
       </label>
 
@@ -450,14 +473,13 @@ export function IncomingShareScreen({
           {photoError && <p className="form-error">{photoError}</p>}
           {!uploading && !photoError && ready && user && (
             <p className="field-hint">
-              It goes on whatever you share below, and the form can take it back off
-              again.
+              You can remove the photo before saving.
             </p>
           )}
         </div>
       )}
 
-      {incoming && (
+      {incoming && !nativeImport && (
         <div className="field file-field">
           <span className="field-label">
             {plan && "uploadKind" in plan && plan.uploadKind === "audio"
@@ -477,8 +499,7 @@ export function IncomingShareScreen({
           {attachError && <p className="form-error">{attachError}</p>}
           {!refusal && !attaching && !attachError && ready && user && (
             <p className="field-hint">
-              It answers whatever the form below asks for a file, and the form can take it
-              back off again.
+              You can remove the file before saving.
             </p>
           )}
         </div>
@@ -489,30 +510,31 @@ export function IncomingShareScreen({
       {ready && !user && (
         <>
           <p className="join-copy">
-            Log in and this will still be here — it is kept on this device until you have somewhere
-            to put it.
+            Sign in to continue. The shared item remains on this device.
           </p>
           <div className="join-actions">
             <button className="btn btn-primary" onClick={onCreateAccount}>
               Create your account
             </button>
             <button className="btn-text" onClick={onLogIn}>
-              I already have one — log in
+              Sign in
             </button>
           </div>
         </>
       )}
 
       {ready && user && circles.length === 0 && (
-        <EmptyState glyph="◎" title="You are not in a circle yet">
-          A share goes into a circle, so find one first — this will still be waiting.
+        <EmptyState glyph="◎" title="Join a circle">
+          {nativeImport
+            ? "Tap Not now to join a circle. Your file will stay in Shared files inbox."
+            : "Join a circle to share this item."}
         </EmptyState>
       )}
 
       {ready && user && circle && (
         <>
           <label className="field">
-            <span className="field-label">Which circle?</span>
+            <span className="field-label">Circle</span>
             <select
               value={String(circle.id)}
               onChange={(event) => setChosen(Number(event.target.value))}
@@ -552,7 +574,7 @@ export function IncomingShareScreen({
               way out of the screen beside "+ Share an item" and "Not now". The
               Bookmark it opens is the shell's own `BookmarkModal`, reached by the
               same `onShare` a content type picked off the sheet goes through. */}
-          {refusal && (
+          {refusal && !nativeImport && (
             <div className="field file-field">
               {sourceUrl ? (
                 <>
@@ -571,9 +593,7 @@ export function IncomingShareScreen({
                     </button>
                   ) : (
                     <p className="join-footnote">
-                      {circle.name} has no Bookmarks category on offer here, so the link
-                      cannot be kept that way. Choose another circle, or its keepers can
-                      switch Bookmarks on from the circle's own page.
+                      {circle.name} does not support bookmarks. Choose another circle or ask a circle administrator to enable Bookmarks.
                     </p>
                   )}
                 </>
@@ -589,7 +609,17 @@ export function IncomingShareScreen({
             </div>
           )}
 
-          <div className="join-actions">
+          {nativeImport && !attachment && <div className="field">
+            {refusal ? <p role="alert">{refusal}</p> : <>
+              <button className="btn btn-primary" disabled={uploadRequested || attaching} onClick={() => {
+                setAttachError(null);
+                setUploadRequested(true);
+              }}>{attaching ? "Uploading…" : attachError ? "Retry upload" : "Upload file"}</button>
+              <p className="field-hint">Use test files only. Upload stores a copy on the test site. Save the post to share it with the circle.</p>
+              {attachError && <p role="alert">{attachError}</p>}
+            </>}
+          </div>}
+          {(!nativeImport || (attachment && offered.length > 0)) && <div className="join-actions">
             <ShareItemButton
               store={store}
               categories={offered}
@@ -602,19 +632,17 @@ export function IncomingShareScreen({
             <button className="btn-text" onClick={onDismiss}>
               Not now
             </button>
-          </div>
+          </div>}
 
           {offered.length === 0 && images.length > 0 && categories.length > 0 && (
             <p className="join-footnote">
-              Nothing {circle.name} has switched on takes photos. Choose another circle, or its
-              keepers can add a category that does from the circle's own page.
+              Photo uploads are unavailable in {circle.name}. Choose another circle or ask an administrator to enable a compatible category.
             </p>
           )}
 
           {categories.length === 0 && (
             <p className="join-footnote">
-              {circle.name} has nothing switched on to share into yet. Its keepers can add a
-              category from the circle's own page.
+              {circle.name} has no active categories. Ask a circle administrator to enable a category.
             </p>
           )}
 
@@ -623,12 +651,10 @@ export function IncomingShareScreen({
               but nothing here would hold the file, so the screen says so rather
               than letting it be dropped silently on save. */}
           {attachment &&
-            offered.length > 0 &&
+            (nativeImport || offered.length > 0) &&
             !offered.some((category) => categoryTakesAttachment(category, attachment)) && (
               <p className="join-footnote">
-                Nothing {circle.name} has switched on asks for a file like this one, so it
-                will not be kept with whatever you share. Choose another circle, or its
-                keepers can add an upload question to a category from the circle's own page.
+                No category in {circle.name} accepts this file type. The file will be excluded from the post. Choose a compatible circle or ask an administrator to enable uploads for this file type.
               </p>
             )}
         </>

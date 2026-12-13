@@ -34,7 +34,7 @@ export default async (_req: Request, context: Context) => {
   // one of the four ids this list used to use still opens.
   const language = postLanguageOf(context.params.language);
   if (!language) {
-    return badRequest("That is not a script this app writes.");
+    return badRequest("Unsupported target script.");
   }
 
   const user = await admittedUser();
@@ -44,7 +44,7 @@ export default async (_req: Request, context: Context) => {
   if (!post) return notFound("Post");
 
   if (!post.body) {
-    return badRequest("This post has no details to read in another script yet.");
+    return badRequest("No text available for transliteration.");
   }
 
   // Already made from exactly these words: the cache is the answer, and nothing is
@@ -57,7 +57,7 @@ export default async (_req: Request, context: Context) => {
   // for. Refused here rather than approximated.
   if (!translationAvailableFor(language, post.body)) {
     return badRequest(
-      "These details cannot be written in that script: they are either already in it, or in letters nothing can convert from.",
+      "Transliteration is unavailable for this script combination.",
     );
   }
 
@@ -67,7 +67,7 @@ export default async (_req: Request, context: Context) => {
   );
   if (!rendered) {
     return Response.json(
-      { error: "That could not be written in that script just now. Try again in a moment." },
+      { error: "Unable to transliterate the text. Try again." },
       { status: 502 },
     );
   }

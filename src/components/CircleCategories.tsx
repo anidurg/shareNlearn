@@ -185,7 +185,7 @@ export function CategoryGrid({
   canManage,
   title = "What this circle is for",
   showCounts = true,
-  emptyNote = "This circle has not decided what it holds yet.",
+  emptyNote = "No categories configured.",
   action,
   onOpen,
   onManage,
@@ -678,8 +678,7 @@ export function CategoryPage({
           */}
           {canManage && chosen === null && !hasChildren && (
             <p className="muted">
-              No subcategories yet. Add one from the share form, or from Manage
-              subcategories, and it stays here for next time.
+              Add a subcategory from the sharing form or Manage subcategories.
             </p>
           )}
         </section>
@@ -811,13 +810,13 @@ export function CategoryPage({
           )}
 
           {entries.length === 0 ? (
-            <EmptyState glyph="◦" title="Nothing here yet">
+            <EmptyState glyph="◦" title="No items yet">
               {chosen === null
                 ? "Be the first to add something."
-                : "Nothing is filed here yet."}
+                : "No items in this category."}
             </EmptyState>
           ) : browsing && listed.length === 0 ? (
-            <EmptyState glyph="◦" title="Nothing matches">
+            <EmptyState glyph="◦" title="No results">
               <button className="btn-text" onClick={() => setQuery("")}>
                 Clear the search
               </button>
@@ -998,7 +997,7 @@ export function CircleFeedList({
           const action = entryAction(entry);
           const open = action === "play" ? playing === entry.id : reading === entry.key;
           return (
-            <li className="feed-row" key={entry.key}>
+            <li className={song?.lyrics?.trim() ? "feed-row feed-song" : "feed-row"} key={entry.key}>
               <span className="feed-glyph" aria-hidden="true">
                 {entry.glyph}
               </span>
@@ -1023,7 +1022,7 @@ export function CircleFeedList({
                     autoPlay
                     className="card-audio"
                     src={audioUrl(entry.id, entry.audioKey)}
-                    onError={() => onError("That recording could not be played.")}
+                    onError={() => onError("Unable to play the recording.")}
                   />
                 )}
                 {/* The words, behind their own Details link — which is also how a
@@ -1470,8 +1469,7 @@ export function CategoryManager({
                     onChange={() => setMoveTo("release")}
                   />
                   <span>
-                    Let them go — each post becomes private to whoever wrote it, and stays in their
-                    library.
+                    Make each post private to its author and retain it in their library.
                   </span>
                 </label>
                 {destinations.map((destination) => (
@@ -1781,8 +1779,7 @@ function TaxonomyManager({
           once and briefly: the dense paragraph that used to be here explained each
           operation in turn and was skipped for it. */}
       <p className="muted">
-        Rearranging never deletes posts. Moving a subcategory takes its whole branch along,
-        disabling hides it, and deleting moves its children up a level.
+        Moving a subcategory includes its descendants. Disabling hides it. Deleting it moves its children up one level and preserves posts.
       </p>
 
       <ErrorLine message={removingNode ? null : error} />

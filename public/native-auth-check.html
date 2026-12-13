@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Temporary Share &amp; Learn native auth check</title></head>
+<body>
+<h1>Native authentication compatibility check</h1>
+<p>Temporary page for the <strong>iOS Deploy Preview only</strong>. Sign in through the same preview URL in this browser, then return here. No credentials are displayed or sent anywhere except the preview's own authentication endpoint.</p>
+<button id="run" type="button">Run four authentication checks</button>
+<pre id="result" aria-live="polite">Not run.</pre>
+<script>
+const output = document.getElementById('result');
+const button = document.getElementById('run');
+button.addEventListener('click', async () => {
+  button.disabled = true;
+  output.textContent = 'Checking...';
+  let accessToken;
+  try {
+    const stored = JSON.parse(localStorage.getItem('gotrue.user') || 'null');
+    accessToken = stored?.token?.access_token;
+  } catch {}
+  const origin = location.origin;
+  const isPreview = /^https:\/\/deploy-preview-\d+--share-n-learn\.netlify\.app$/.test(origin)
+    || /^https:\/\/[a-f0-9]+--share-n-learn\.netlify\.app$/.test(origin);
+  if (!isPreview) {
+    output.textContent = 'Refusing to run: open the actual Netlify Deploy Preview URL, not production.';
+    button.disabled = false;
+    return;
+  }
+  const checks = [
+    ['No credentials', { credentials: 'omit' }],
+    ['Invalid bearer', { credentials: 'omit', headers: { Authorization: 'Bearer invalid.authentication.token' } }],
+    ['Browser cookies', { credentials: 'same-origin' }],
+    ['Valid bearer only', accessToken
+      ? { credentials: 'omit', headers: { Authorization: 'Bearer ' + accessToken } }
+      : null],
+  ];
+  const lines = [];
+  for (const [label, options] of checks) {
+    if (!options) { lines.push(label + ': NOT RUN (sign in to preview first)'); continue; }
+    try {
+      const response = await fetch('/api/native-auth-probe', {
+        ...options, method: 'GET', cache: 'no-store',
+      });
+      const payload = await response.json().catch(() => ({}));
+      lines.push(label + ': HTTP ' + response.status +
+        ' / authenticated=' + (typeof payload.authenticated === 'boolean' ? payload.authenticated : 'unavailable'));
+    } catch { lines.push(label + ': request failed'); }
+  }
+  output.textContent = lines.join('\n') + '\n\nOnly share the four result lines. Never share login tokens or cookies.';
+  button.disabled = false;
+});
+</script>
+</body>
+</html>

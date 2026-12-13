@@ -35,7 +35,7 @@ export function ScriptPicker({
   options,
   chosen,
   onChange,
-  emptyNote = "None chosen yet — tick the scripts your people read.",
+  emptyNote = "Select one or more scripts.",
 }: {
   options: readonly ScriptChoice[];
   chosen: readonly string[];
@@ -109,7 +109,7 @@ export function ScriptPicker({
           </li>
         ))}
         {shown.length === 0 && (
-          <li className="script-picker-empty">No script here goes by that name.</li>
+          <li className="script-picker-empty">No matching scripts.</li>
         )}
       </ul>
     </div>

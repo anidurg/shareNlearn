@@ -1,3 +1,6 @@
+import { localImport, watchImports } from "./ios-inbox";
+import { inboxPlugin, NativeVideoInbox, removeSavedImport } from "./components/NativeAuthCheckpoint";
+import { isNativeIOS } from "./ios";
 import { useEffect, useRef, useState } from "react";
 import type { Circle } from "./api";
 import type { ShareFlow } from "./categories";
@@ -295,7 +298,7 @@ export default function App() {
    */
   const mailboxRead = useRef(false);
   useEffect(() => {
-    if (mailboxRead.current) return;
+    if (isNativeIOS() || mailboxRead.current) return;
     mailboxRead.current = true;
     void pendingSharedPayload().then((payload) => {
       if (!payload) return;
@@ -316,7 +319,7 @@ export default function App() {
   const learnSection: LearnSection = route.detail === "vocabulary" ? "vocabulary" : "facts";
 
   /**
-   * Which door, if any, this account is standing at. Anybody who can log in is a
+   * Which door, if any, this account is standing at. Anybody who can sign in is a
    * member and is joined to Discover, so in the ordinary case there is no door at
    * all — what is left is an account an admin has paused, an access read that did
    * not land, and the circle-first fallback for a member the server could not put
@@ -350,7 +353,7 @@ export default function App() {
    * The store waits for the same answer, so before it lands there is nothing to
    * show anyway — but a tab rendered against an empty store does not look empty,
    * it looks like a visitor's app: Circles shows the "Create account" door, and a
-   * member who has just logged in watches it for as long as the answer takes.
+   * member who has just signed in watches it for as long as the answer takes.
    * One line of "Loading…" is the honest version of that moment.
    */
   const shell = ready && !barred;
@@ -364,6 +367,34 @@ export default function App() {
     route.tab !== "profile" &&
     route.tab !== "library" &&
     route.tab !== "about";
+
+  const [inboxOpen, setInboxOpen] = useState(false);
+  const seenImports = useRef(new Set<string>());
+  const [inboxError, setInboxError] = useState(false);
+  const nativeSession = isNativeIOS() && ready && !!user && !barred;
+  const canCheckInbox = nativeSession && !held && !joining && !viewingShare && !quickShare &&
+    !inboxOpen && (!sharingIn || incomingFiles.length === 0);
+
+  function openImport(file: IncomingFile) {
+    setIncoming(NO_SHARE);
+    setIncomingImages([]);
+    setIncomingFiles([file]);
+    setInboxOpen(false);
+    window.location.hash = "#/incoming";
+    window.scrollTo(0, 0);
+  }
+
+  useEffect(() => {
+    if (!canCheckInbox) return;
+    return watchImports(window, document, async () => {
+      const { videos } = await inboxPlugin().listPendingVideos();
+      return videos;
+    }, seenImports.current, fresh => {
+      setInboxError(false);
+      if (fresh.length === 1) openImport(localImport(fresh[0], inboxPlugin()));
+      else setInboxOpen(true);
+    }, () => setInboxError(true));
+  }, [canCheckInbox, userId]);
 
   /** Songs, recipes and remedies each open one item at `#/<tab>/<id>`. */
   const detailId =
@@ -709,6 +740,7 @@ export default function App() {
    * else, there being no payload to forget and nowhere they were not already.
    */
   function finishQuickShare(circleId?: number) {
+    if (sharingIn) removeSavedImport(incomingFiles[0]);
     const landing = sharingIn ? (circleId ?? shareCircle) : null;
     forgetIncomingShare();
     setIncoming(null);
@@ -753,6 +785,19 @@ export default function App() {
   return (
     <div className="page">
       <div className="grain" aria-hidden="true" />
+      {nativeSession && (!sharingIn || !incomingFiles.length || held) && <>
+        <div className="join-actions ios-inbox-bar">
+          <button type="button" className="btn btn-primary" onClick={() => {setInboxError(false); setInboxOpen(true);}}>Shared files inbox</button>
+          <button type="button" className="btn-text" onClick={() => void logoutUser()}>Sign out</button>
+        </div>
+        {inboxError && <p role="alert">Unable to check shared files. Open the inbox to retry.</p>}
+        {inboxOpen && <div className="modal-backdrop"><section className="modal" role="dialog" aria-label="Shared files">
+          <div className="modal-body">
+            <NativeVideoInbox onSelect={openImport} />
+            <button className="btn" onClick={() => setInboxOpen(false)}>Close</button>
+          </div>
+        </section></div>}
+      </>}
       <header className="site-header">
         <div className="header-left">
           <button className="brand" onClick={() => navigate("circles")}>
@@ -805,12 +850,12 @@ export default function App() {
             </button>
           ) : (
             ready && (
-              // One door rather than two. "Log in" and "Create account" opened the
+              // One door rather than two. "Sign in" and "Create account" opened the
               // same screen and called the same function, signing in and signing up
               // having become one field and one tap — so the header was asking the
               // same question twice in the corner it had least room in.
               <button className="btn btn-primary" onClick={() => requireLogin()}>
-                Log in
+                Sign in
               </button>
             )
           )}
@@ -926,7 +971,7 @@ export default function App() {
             account and a member with no circle have nowhere to put a share, and
             read the door instead. */}
         {!barred && !held && sharingIn && (
-          <IncomingShareScreen
+          <IncomingShareScreen key={incomingFiles[0]?.url ?? "empty"}
             /* Nothing stashed still draws the screen, rather than a blank page:
                a member on iOS or in any browser without an installed PWA reaches
                it with empty hands, and its fields are where they paste the link
@@ -1142,12 +1187,7 @@ export default function App() {
           Profile would all put it in front of members who are done with it, while
           the bottom of the page is where anybody looking for it looks first. */}
       <footer className="site-footer">
-        <p>Share &amp; Learn — for the group that cooks, sings, and swaps what it knows.</p>
-        <p className="site-footer-links">
-          <small title={`Built ${import.meta.env.VITE_BUILD_TIME}`}>
-            Build: {import.meta.env.VITE_BUILD_COMMIT} · {import.meta.env.VITE_BUILD_CONTEXT} · {new Date(import.meta.env.VITE_BUILD_TIME).toLocaleString()}
-          </small>
-        </p>
+        <p>Share &amp; Learn — Connect, share and learn together.</p>
         <p className="site-footer-links">
           <button className="btn-text" onClick={() => goToTab("about")}>
             About Share &amp; Learn

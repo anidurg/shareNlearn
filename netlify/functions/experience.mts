@@ -14,7 +14,7 @@ import { moderatesItem } from "../lib/moderation.js";
 
 export default async (req: Request, context: Context) => {
   const id = idFrom(context.params);
-  if (id === null) return badRequest("Invalid experience id.");
+  if (id === null) return badRequest("Invalid comment ID.");
 
   const access = await admittedAccess();
   if (!access) return unauthorized();

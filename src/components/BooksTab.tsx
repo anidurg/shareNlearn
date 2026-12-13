@@ -127,7 +127,7 @@ export function BooksTab({
     return (
       <>
         <EmptyState glyph="◦" title="That book is not available">
-          It may have been removed, or kept private by whoever shared it.
+          This item may be private or deleted.
         </EmptyState>
         <MissingItemBack
           store={store}
@@ -216,7 +216,7 @@ export function BooksTab({
         subtitle={
           currentCircle
             ? `What ${currentCircle.name} has been reading — find your next one here.`
-            : "What the group has been reading — find your next one here."
+            : "Browse books shared by members."
         }
         actions={
           userId ? (
@@ -252,7 +252,7 @@ export function BooksTab({
             </>
           ) : (
             <button className="btn btn-primary" onClick={onNeedsLogin}>
-              Log in to share
+              Sign in to share
             </button>
           )
         }
@@ -276,13 +276,13 @@ export function BooksTab({
       {here.length === 0 && (
         <EmptyState glyph="📚" title={currentCircle ? `No books in ${currentCircle.name} yet` : "No books yet"}>
           {userId
-            ? "Add the last book you finished — a line about why you liked it is enough to get someone else reading."
-            : "Log in to see the books members have shared, and to add your own."}
+            ? "Add a book and a brief review."
+            : "Sign in to see the books members have shared, and to add your own."}
         </EmptyState>
       )}
 
       {here.length > 0 && books.length === 0 && (
-        <EmptyState glyph="◦" title={`Nothing matches “${query.trim()}”`}>
+        <EmptyState glyph="◦" title={`No results for “${query.trim()}”`}>
           Try another title, author, genre, or language.
         </EmptyState>
       )}

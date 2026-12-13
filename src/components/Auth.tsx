@@ -1,3 +1,4 @@
+import { adapter, isNativeIOS } from "../ios";
 import { useEffect, useState } from "react";
 import {
   login,
@@ -34,10 +35,19 @@ export function useIdentityUser() {
 
   useEffect(() => {
     let mounted = true;
+    if (isNativeIOS()) {
+      void adapter().then(a => a.currentMember()).then(member => {
+        if (mounted) { setUser(member); setReady(true); }
+      }).catch(() => {
+        if (mounted && window.confirm("Unable to load your account. Retry?")) location.reload();
+        else if (mounted) void logoutUser();
+      });
+      return () => { mounted = false; };
+    }
     // The order matters. `restoreSession()` puts the `nf_jwt` cookie back from the
     // session GoTrue persisted, because `getUser()` treats a persisted session
     // with no cookie beside it as a session to throw away — which is what asked
-    // every member to log in again each time they opened the app.
+    // every member to sign in again each time they opened the app.
     (async () => {
       await restoreSession();
       await handleAuthCallback().catch(() => {});
@@ -61,7 +71,7 @@ export function useIdentityUser() {
       // sign-in link and the password reset are built on it, so the event alone
       // cannot say which was asked for. The device that asked remembers, and the
       // marker's whole job is to answer this once — hence reading and clearing it
-      // in the same breath. With no marker the member is simply logged in, which
+      // in the same breath. With no marker the member is simply signed in, which
       // is what a sign-in link is for and a fine outcome for a reset besides.
       if (event === "recovery") {
         const asked = pendingPasswordReset();
@@ -82,6 +92,7 @@ export function useIdentityUser() {
    * functions will accept.
    */
   useEffect(() => {
+    if (isNativeIOS()) return;
     function renew() {
       if (document.visibilityState === "visible") void withFreshSession();
     }
@@ -135,7 +146,7 @@ interface AuthPanelProps {
  *
  * `welcome` is what almost everybody sees and is deliberately three things: the
  * providers, a rule with "or" through it, and one field. Nobody is asked to
- * choose a password, nobody is asked whether they are new — "log in" and "sign
+ * choose a password, nobody is asked whether they are new — "sign in" and "sign
  * up" are the same tap of Continue with Email, and which one it turns out to be
  * is worked out by `netlify/lib/magic-link.ts` and never mentioned.
  *
@@ -232,7 +243,7 @@ export function AuthPanel({ onClose, initialMode = "welcome" }: AuthPanelProps) 
       await requestEmailSignIn(email.trim(), pendingInvite());
       setMode("inbox");
       setWait(RESEND_SECONDS);
-      if (resending) setNotice("Sent again. It can take a minute to arrive.");
+      if (resending) setNotice("Email sent. Delivery may take a few minutes.");
     } catch (err) {
       const retryAfter = (err as { retryAfter?: number })?.retryAfter;
       if (typeof retryAfter === "number") {
@@ -242,7 +253,7 @@ export function AuthPanel({ onClose, initialMode = "welcome" }: AuthPanelProps) 
         setWait(retryAfter);
         setMode("inbox");
       }
-      setError(err instanceof Error ? err.message : "The link could not be sent just now.");
+      setError(err instanceof Error ? err.message : "Unable to send the link. Try again.");
     } finally {
       setBusy(false);
     }
@@ -276,7 +287,7 @@ export function AuthPanel({ onClose, initialMode = "welcome" }: AuthPanelProps) 
         if (user.confirmedAt) {
           onClose();
         } else {
-          setNotice("Check your inbox to confirm your account, then log in.");
+          setNotice("Check your inbox to confirm your account, then sign in.");
         }
       } else if (mode === "forgot") {
         // Marked *before* the email goes, because the marker is what tells the
@@ -299,14 +310,14 @@ export function AuthPanel({ onClose, initialMode = "welcome" }: AuthPanelProps) 
         // depends on what was being attempted.
         if (err.status === 401 && mode === "signup") {
           setError(
-            "That account could not be created. If you have signed up before, log in instead — and if you have just registered, confirm your email first.",
+            "Unable to create an account. If you already registered, confirm your email and sign in.",
           );
         } else if (err.status === 401) {
           setError(
-            "That email and password do not match. If you never chose a password, ask for an email link instead.",
+            "Incorrect email or password. You can also request a sign-in link.",
           );
-        } else if (err.status === 403) setError("New accounts are closed for this site at the moment.");
-        else if (err.status === 422) setError("Please use a full email and a password of at least 6 characters.");
+        } else if (err.status === 403) setError("Registration is currently closed.");
+        else if (err.status === 422) setError("Enter a valid email address and a password with at least 6 characters.");
         else setError(err.message);
       } else {
         setError("Something went wrong. Try again.");
@@ -334,7 +345,7 @@ export function AuthPanel({ onClose, initialMode = "welcome" }: AuthPanelProps) 
       : mode === "inbox"
         ? "Check your inbox"
         : mode === "password"
-          ? "Log in with a password"
+          ? "Sign in with a password"
           : mode === "signup"
             ? "Create your account"
             : mode === "forgot"
@@ -345,7 +356,7 @@ export function AuthPanel({ onClose, initialMode = "welcome" }: AuthPanelProps) 
     : mode === "welcome"
       ? "Continue with Email"
       : mode === "password"
-        ? "Log in"
+        ? "Sign in"
         : mode === "signup"
           ? "Create account"
           : mode === "forgot"
@@ -365,8 +376,8 @@ export function AuthPanel({ onClose, initialMode = "welcome" }: AuthPanelProps) 
           <>
             <p className="auth-lede">
               {pendingInvite()
-                ? "Accept the invitation with whichever of these is easiest — the same button logs you in and creates your account."
-                : "The same button logs you in and creates your account. Nobody has to invent a password."}
+                ? "Sign in or create an account to accept the invitation."
+                : "Sign in or create an account without a password."}
             </p>
             {providers.length > 0 && (
               <>
@@ -399,11 +410,10 @@ export function AuthPanel({ onClose, initialMode = "welcome" }: AuthPanelProps) 
           // it, and the one thing that would have been submitted has been.
           <div className="auth-form">
             <p className="form-notice">
-              A link is on its way to <strong>{email.trim()}</strong>. Open it on this device or any
-              other and you are in — there is no password to type.
+              A link is on its way to <strong>{email.trim()}</strong>. Open the link to sign in without a password.
             </p>
             <p className="auth-hint">
-              Nothing there? Look in the spam folder, and check the address for a typo.
+              Check your spam folder and verify your email address.
             </p>
             {error && <p className="form-error">{error}</p>}
             {notice && <p className="form-notice">{notice}</p>}
@@ -423,7 +433,7 @@ export function AuthPanel({ onClose, initialMode = "welcome" }: AuthPanelProps) 
           <form onSubmit={handleSubmit} className="auth-form">
             {mode === "signup" && !pendingInvite() && (
               <p className="form-notice">
-                Anybody can join. Create an account to connect with your Circles and keep what matters to you.
+                Create an account to join circles and save content.
               </p>
             )}
             {mode === "signup" && (
@@ -492,7 +502,7 @@ export function AuthPanel({ onClose, initialMode = "welcome" }: AuthPanelProps) 
                     checked={keep}
                     onChange={(e) => setKeep(e.target.checked)}
                   />
-                  <span>Keep me logged in</span>
+                  <span>Keep me signed in</span>
                 </label>
                 {mode === "password" && (
                   <button type="button" className="link-forgot" onClick={() => goTo("forgot")}>
@@ -511,7 +521,7 @@ export function AuthPanel({ onClose, initialMode = "welcome" }: AuthPanelProps) 
 
         {mode === "welcome" && (
           <button className="link-toggle" onClick={() => goTo("password")}>
-            Chose a password before? Log in with it
+            Sign in with a password
           </button>
         )}
         {mode === "password" && (
@@ -526,7 +536,7 @@ export function AuthPanel({ onClose, initialMode = "welcome" }: AuthPanelProps) 
         )}
         {(mode === "signup" || mode === "forgot") && (
           <button className="link-toggle" onClick={() => goTo("welcome")}>
-            Back to log in
+            Back to sign in
           </button>
         )}
       </div>
@@ -535,5 +545,6 @@ export function AuthPanel({ onClose, initialMode = "welcome" }: AuthPanelProps) 
 }
 
 export function logoutUser() {
+  if (isNativeIOS()) return adapter().then(a => a.logoutFromIOS()).then(() => { window.dispatchEvent(new Event("ios-logout")); });
   return logout();
 }
