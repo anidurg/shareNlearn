@@ -3,158 +3,6 @@ import { type NativeAuth, adapter, isNativeIOS } from "../ios";
 import type { IncomingFile } from "../incoming-share";
 import { useEffect, useState, type FormEvent } from "react";
 
-type UploadDetails = {id:string;circle:string;category:string;folder:string;title:string;note:string};
-// Private native WebView storage, scoped to the current login lifecycle.
-const detailsPrefix = "native-upload-details-v1:";
-function clearSubmitted() {
-  if (!isNativeIOS()) return;
-  for (let i = localStorage.length - 1; i >= 0; i--) {
-    const key = localStorage.key(i);
-    if (key?.startsWith(detailsPrefix)) localStorage.removeItem(key);
-  }
-}
-async function verify(auth: NativeAuth): Promise<boolean> {
-  if (!(await auth.restoreIOSSession())) return false;
-  const response = await auth.authenticatedIOSRequest("/api/native-auth-probe");
-  if (!response.ok || (await response.json()).authenticated !== true) {
-    await auth.logoutFromIOS();
-    return false;
-  }
-  return true;
-}
-
-type PendingVideo = { id: string; size: number; format?: "mp3" | "mp4" | "m4a" | "pdf" };
-
-type TestCircle = { id: string; name: string };
-type Destination = { categories: TestCircle[]; folders: TestCircle[] };
-const validChoices = (rows: unknown): rows is TestCircle[] => Array.isArray(rows) && rows.every(row => row && typeof row.id === "string" && row.id.length > 0 && typeof row.name === "string") && new Set(rows.map(row => row.id)).size === rows.length;
-
-async function loadTestCircles(): Promise<Response> {
-  return (await adapter()).authenticatedIOSRequest("/api/native-test-circles");
-}
-
-export function NativeVideoDetails({ video, onCancel, loadCircles = loadTestCircles, upload, submitted, onSubmitted }: {
-  submitted?: UploadDetails; onSubmitted?: (details: UploadDetails) => void;
-  video: PendingVideo; onCancel: () => void; loadCircles?: () => Promise<Response>; upload?: (details: UploadDetails) => Promise<{stored:boolean;alreadyStored?:boolean}>;
-}) {
-  const [previewCircles, setPreviewCircles] = useState<TestCircle[]>([]);
-  const [circleStatus, setCircleStatus] = useState("Loading test circles…");
-  const [circle, setCircle] = useState(submitted?.circle ?? "");
-  const [destinations, setDestinations] = useState<Record<string, Destination>>({});
-  const [category, setCategory] = useState(submitted?.category ?? "");
-  const [folder, setFolder] = useState(submitted?.folder ?? "");
-  useEffect(() => {
-    let active = true;
-    let generation = 0;
-    async function refresh() {
-      const current = ++generation;
-      setPreviewCircles([]);
-      setDestinations({});
-      setCircleStatus("Loading test circles…");
-      try {
-        const response = await loadCircles();
-        if (!response.ok) throw new Error();
-        const data = await response.json();
-        if (!validChoices(data.circles) || !data.options || !data.circles.every((row: TestCircle) =>
-          Object.prototype.hasOwnProperty.call(data.options, row.id) &&
-          validChoices(data.options[row.id]?.categories) && validChoices(data.options[row.id]?.folders))) throw new Error();
-        if (!active || current !== generation) return;
-        const rows: TestCircle[] = data.circles;
-        setPreviewCircles(rows);
-        setDestinations(data.options);
-        setCircle(id => rows.some(row => row.id === id) ? id : "");
-        setCircleStatus(rows.length ? "" : "No eligible test circles.");
-      } catch {
-        if (!active || current !== generation) return;
-        setCircle("");
-        setCategory("");
-        setFolder("");
-        setCircleStatus("Unable to load test circles.");
-      }
-    }
-    void refresh();
-    const visible = () => { if (document.visibilityState === "visible") void refresh(); };
-    document.addEventListener("visibilitychange", visible);
-    window.addEventListener("focus", refresh);
-    return () => {
-      active = false;
-      document.removeEventListener("visibilitychange", visible);
-      window.removeEventListener("focus", refresh);
-    };
-  }, [loadCircles]);
-  const [title, setTitle] = useState(submitted?.title ?? "");
-  const [note, setNote] = useState(submitted?.note ?? "");
-  const destination = previewCircles.some(row => row.id === circle) ? destinations[circle] : undefined;
-  const categoryValid = destination?.categories.some(row => row.id === category) ?? false;
-  const folderValid = folder === "" || (destination?.folders.some(row => row.id === folder) ?? false);
-  useEffect(() => {
-    if (circleStatus === "Loading test circles…") return;
-    if (!categoryValid) setCategory("");
-    if (!folderValid) setFolder("");
-  }, [categoryValid, folderValid, circleStatus]);
-  const [uploading, setUploading] = useState(false);
-  const [uploaded, setUploaded] = useState(false);
-  const [alreadyStored, setAlreadyStored] = useState(false);
-  const [uploadError, setUploadError] = useState("");
-  async function share() {
-    if (!upload || !complete || uploading || uploaded) return;
-    setUploading(true); setUploadError("");
-    try {
-      const details = {id:video.id,circle,category,folder,title:title.trim(),note};
-      // Preserve the first attempted details until a successful acknowledgement.
-      if (!submitted) onSubmitted?.(details);
-      const result = await upload(details);
-      if (!result.stored) throw new Error();
-      onSubmitted?.(details);
-      setAlreadyStored(result.alreadyStored === true);
-      setUploaded(true);
-    } catch (error) {
-      const code = (error as {code?: string} | null)?.code;
-      setUploadError(code === "ALREADY_STORED_CONFLICT" ? "This recording is already stored with different details. Nothing was overwritten. Your local copy is retained." : code === "STORED_METADATA_UNAVAILABLE" ? "The existing upload could not be verified. Nothing was overwritten. Your local copy is retained." : "Upload could not be confirmed. Your file is retained. Retry with the same details.");
-    }
-    finally { setUploading(false); }
-  }
-  const complete = !!destination && categoryValid && folderValid && title.trim().length > 0;
-  return <section aria-label="Video details">
-    <h3>Share with a circle</h3>
-    <p>{(video.size / (1024 * 1024)).toFixed(2)} MB · {(video.format ?? "mp4").toUpperCase()}</p>
-    <p className="field-hint">Development preview: server-filtered synthetic memberships only.</p>
-    <fieldset disabled={uploading || uploaded}>
-    <label className="field"><span>Circle</span>
-      <select disabled={!previewCircles.length} value={previewCircles.some(row => row.id === circle) ? circle : ""} onChange={e => { setCircle(e.target.value); setCategory(""); setFolder(""); }}>
-        <option value="">Select a test circle</option>
-        {previewCircles.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}
-      </select>
-    </label>
-    {circleStatus && <p role="status">{circleStatus}</p>}
-    <label className="field"><span>Category</span>
-      <select disabled={!destination?.categories.length} value={categoryValid ? category : ""} onChange={e => setCategory(e.target.value)}>
-        <option value="">Select a category</option>
-        {destination?.categories.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}
-      </select>
-    </label>
-    {destination && !destination.categories.length && <p>No categories available.</p>}
-    <label className="field"><span>Folder (optional)</span>
-      <select disabled={!destination} value={folderValid ? folder : ""} onChange={e => setFolder(e.target.value)}>
-        <option value="">Top of circle</option>
-        {destination?.folders.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}
-      </select>
-    </label>
-    <label className="field"><span>Title</span>
-      <input value={title} onChange={e => setTitle(e.target.value)} placeholder="What is it?" maxLength={200} />
-    </label>
-    <label className="field"><span>Anything else (optional)</span>
-      <textarea value={note} onChange={e => setNote(e.target.value)} rows={4} maxLength={2000} />
-    </label>
-    </fieldset>
-    <p role="status">{uploaded ? (alreadyStored ? "Recording already stored. No duplicate created. Local copy retained." : video.format === "pdf" ? "PDF stored privately in the test environment. Local copy retained." : (video.format === "mp3" || video.format === "m4a") ? "Audio stored privately in the test environment. Local copy retained." : "Video stored privately in the test environment. Local copy retained.") : uploading ? "Uploading test recording…" : complete ? (upload ? "Details ready. Upload to private test storage." : "Details ready. Upload is not enabled yet.") : "Choose a test circle, category and enter a title."}</p>
-    {uploadError && <p role="alert">{uploadError}</p>}
-    <button type="button" className="btn btn-primary" disabled={!upload || !complete || uploading || uploaded} onClick={() => void share()}>{video.format === "pdf" ? "Share PDF" : (video.format === "mp3" || video.format === "m4a") ? "Share audio" : "Share video"}</button>
-    <button type="button" className="btn" disabled={uploading} onClick={onCancel}>Cancel details</button>
-    <p className="field-hint">Submitted details are saved on this device until you sign out. Your local file is retained.</p>
-  </section>;
-}
-
 export function NativeVideoInbox({onSelect}: {onSelect(file: IncomingFile): void}) {
   const [previewing, setPreviewing] = useState(false);
   const [previewError, setPreviewError] = useState("");
@@ -231,11 +79,9 @@ export function removeSavedImport(file?: IncomingFile) {
 }
 
 export function NativeAuthCheckpoint({children}: {children: React.ReactNode}) {
-  const [google, setGoogle] = useState(false);
-  useEffect(() => { void adapter().then(a => a.googleAvailable()).then(setGoogle).catch(() => {}); }, []);
   const [signedIn, setSignedIn] = useState(false);
   useEffect(() => {
-    const reset = () => { clearSubmitted(); setSignedIn(false); };
+    const reset = () => { setSignedIn(false); };
     window.addEventListener("ios-logout", reset);
     return () => window.removeEventListener("ios-logout", reset);
   }, []);
@@ -246,8 +92,8 @@ export function NativeAuthCheckpoint({children}: {children: React.ReactNode}) {
   const [error, setError] = useState("");
   useEffect(() => {
     let active = true;
-    adapter().then(verify).then(value => {
-      if (active) { if (!value) clearSubmitted(); setSignedIn(value); }
+    adapter().then(auth => auth.restoreIOSSession()).then(value => {
+      if (active) { setSignedIn(value); }
     }).catch(() => {
       if (active) setError("Unable to restore session. Please try again.");
     }).finally(() => { if (active) setReady(true); });
@@ -260,7 +106,6 @@ export function NativeAuthCheckpoint({children}: {children: React.ReactNode}) {
     setError("");
     try {
       const auth = await adapter();
-      clearSubmitted();
       await auth.signInFromIOS(email, password);
       setSignedIn(true);
     } catch {
@@ -270,25 +115,14 @@ export function NativeAuthCheckpoint({children}: {children: React.ReactNode}) {
       setBusy(false);
     }
   }
-  async function loginGoogle() {
-    setBusy(true);
-    setError("");
-    try {
-      clearSubmitted();
-      await (await adapter()).googleSignIn();
-      setSignedIn(true);
-    } catch { setError("Google sign-in was cancelled or unavailable."); }
-    finally { setBusy(false); }
-  }
   if (signedIn) return <>{children}</>;
   return <main className="modal-backdrop">
     <section className="modal auth-modal">
-      <p className="modal-eyebrow">iOS test environment</p>
+      <p className="modal-eyebrow">Member sign-in</p>
       <h2 className="modal-title">Share &amp; Learn</h2>
       <div className="modal-body" style={{ minHeight: 0 }}>
       {!ready ? <p>Checking your session…</p> : <form className="auth-form" onSubmit={submit}>
         <p>Sign in to Share &amp; Learn.</p>
-        {google && <button type="button" className="btn" disabled={busy} onClick={() => void loginGoogle()}>Continue with Google</button>}
         <label className="field"><span>Email address</span><input type="email" autoComplete="email" required value={email} onChange={e => setEmail(e.target.value)} /></label>
         <label className="field"><span>Password</span><input type="password" autoComplete="current-password" required value={password} onChange={e => setPassword(e.target.value)} /></label>
         <p className="auth-hint">Your session is stored in the iOS Keychain until you sign out.</p>

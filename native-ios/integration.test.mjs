@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {nativeApiUrl, nativeApiRequest} from "../src/native-api.ts";
 import {attachmentId} from "../netlify/lib/attachment-id.ts";
 
-const origin = "https://share-n-learn-ios-test.netlify.app";
+const origin = "https://share-n-learn.netlify.app";
 test("restrict native credentials to isolated API routes", () => {
   for (const path of ["https://example.org/api/files","//example.org","/api/../admin","/api/%2e%2e/settings","/api/foo#test","/api/\\bad"]) {
     assert.throws(() => nativeApiUrl(origin,path));
@@ -38,11 +38,11 @@ test("retries reuse an attachment only for matching member, metadata and content
   assert.notEqual(id(),id("abc","other.pdf"));
   assert.notEqual(id(),id("abc",undefined,[2,1]));
 });
-test("diagnostics remain read-only", async () => {
-  const http = {request:async () => assert.fail("unexpected network request")};
+test("production rejects test routes and test hosts", async () => {
+  assert.throws(() => nativeApiUrl("https://share-n-learn-ios-test.netlify.app","/api/my-access"));
   for (const path of ["/api/native-auth-probe","/api/native-test-circles"]) {
     assert.throws(() => nativeApiUrl(origin,path+"?test"));
-    await assert.rejects(nativeApiRequest(http,origin,path,"test",{method:"POST"}), /method/);
+    assert.throws(() => nativeApiUrl(origin,path));
   }
 });
 

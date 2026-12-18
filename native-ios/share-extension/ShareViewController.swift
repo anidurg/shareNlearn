@@ -65,7 +65,7 @@ final class ShareViewController: UIViewController {
                 let values = try url.resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey, .isSymbolicLinkKey])
                 guard values.isSymbolicLink == false, values.isRegularFile == true, let size = values.fileSize, size > 0, size <= self.limit else { throw ImportError.size }
                 guard let container = fm.containerURL(forSecurityApplicationGroupIdentifier: self.group) else { throw ImportError.container }
-                let inbox = container.appendingPathComponent("IncomingVideos", isDirectory: true)
+                let inbox = container.appendingPathComponent("ProductionInbox", isDirectory: true)
                 try fm.createDirectory(at: inbox, withIntermediateDirectories: true, attributes: [.protectionKey: FileProtectionType.complete])
                 let id = UUID().uuidString
                 let temp = inbox.appendingPathComponent(id + ".partial")

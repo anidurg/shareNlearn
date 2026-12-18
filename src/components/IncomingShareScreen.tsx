@@ -615,7 +615,7 @@ export function IncomingShareScreen({
                 setAttachError(null);
                 setUploadRequested(true);
               }}>{attaching ? "Uploading…" : attachError ? "Retry upload" : "Upload file"}</button>
-              <p className="field-hint">Use test files only. Upload stores a copy on the test site. Save the post to share it with the circle.</p>
+              <p className="field-hint">Upload stores a copy in Share &amp; Learn. Save the post to share it with the circle.</p>
               {attachError && <p role="alert">{attachError}</p>}
             </>}
           </div>}

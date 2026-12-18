@@ -1,20 +1,19 @@
 import { Capacitor, CapacitorHttp, registerPlugin } from "@capacitor/core";
 import { nativeApiRequest } from "../src/native-api";
 
-// Fixed development backend; never take the destination from a share or URL.
-const TEST_ORIGIN = "https://share-n-learn-ios-test.netlify.app";
+// Fixed production backend; never take the destination from a share or URL.
+const PRODUCTION_ORIGIN = "https://share-n-learn.netlify.app";
 
 export function requestFromIOS(path: string, accessToken: string, init?: RequestInit) {
   if (!Capacitor.isNativePlatform() || Capacitor.getPlatform() !== "ios") {
     throw new Error("Native HTTP is available only inside the iOS app.");
   }
-  return nativeApiRequest(CapacitorHttp, TEST_ORIGIN, path, accessToken, init);
+  return nativeApiRequest(CapacitorHttp, PRODUCTION_ORIGIN, path, accessToken, init);
 }
 
 type Session = { accessToken: string; refreshToken: string; expiresAt: number };
 const storage = registerPlugin<{
   openAttachment(input: {key:string;ext:string;token:string}): Promise<void>;
-  googleLogin(): Promise<{refreshToken:string}>;
   save(options: { refreshToken: string }): Promise<void>;
   load(): Promise<{ hasSession: boolean; refreshToken?: string }>;
   clear(): Promise<void>;
@@ -39,7 +38,7 @@ class GrantRejected extends Error {}
 async function grant(kind: "password" | "refresh_token", data: Record<string, string>): Promise<Session> {
   loginStage = "identity transport";
   const result = await CapacitorHttp.request({
-    url: TEST_ORIGIN + "/.netlify/identity/token",
+    url: PRODUCTION_ORIGIN + "/.netlify/identity/token",
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" },
     data: Object.entries({ grant_type: kind, ...data }).map(([key, value]) => encodeURIComponent(key) + "=" + encodeURIComponent(value)).join("&"), responseType: "json", disableRedirects: true,
@@ -79,11 +78,6 @@ export function signInFromIOS(email: string, password: string): Promise<string> 
     loginStage = "keychain clear";
     await storage.clear();
     const next = await grant("password", { username: email.trim(), password });
-    loginStage = "server verification";
-    const probe = await requestFromIOS("/api/native-auth-probe", next.accessToken);
-    if (!probe.ok || (await probe.json()).authenticated !== true) {
-      throw new Error("Native session verification failed.");
-    }
     loginStage = "keychain save";
     const token = await accept(next);
     loginStage = "complete";
@@ -131,7 +125,7 @@ export function logoutFromIOS(): Promise<boolean> {
     if (token) {
       try {
         const response = await CapacitorHttp.request({
-          url: TEST_ORIGIN + "/.netlify/identity/logout",
+          url: PRODUCTION_ORIGIN + "/.netlify/identity/logout",
           method: "POST", headers: { Authorization: "Bearer " + token },
           responseType: "text", disableRedirects: true,
         });
@@ -144,36 +138,12 @@ export function logoutFromIOS(): Promise<boolean> {
   });
 }
 
-const previewUpload = registerPlugin<{uploadPreviewVideo(options: {id:string;circle:string;category:string;folder:string;title:string;note:string;token:string}):Promise<{stored:boolean}>}>("NativeSession");
-export function uploadPreviewVideo(details: {id:string;circle:string;category:string;folder:string;title:string;note:string}): Promise<{stored:boolean}> {
-  return serialized(async () => {
-    const token = await freshToken();
-    if (!token) throw new Error("Sign in required");
-    return previewUpload.uploadPreviewVideo({...details,token});
-  });
-}
-
-export function googleAvailable() {
-  return CapacitorHttp.get({ url: TEST_ORIGIN + "/.netlify/identity/settings", disableRedirects: true })
-    .then(r => r.status === 200 && r.data?.external?.google === true);
-}
-
-export function googleSignIn() {
-  return serialized(async () => {
-    const { refreshToken } = await storage.googleLogin();
-    const next = await grant("refresh_token", { refresh_token: refreshToken });
-    const probe = await requestFromIOS("/api/native-auth-probe", next.accessToken);
-    if (!probe.ok || !(await probe.json()).authenticated) throw new Error("Login failed");
-    await accept(next);
-  });
-}
-
 export function currentMember() {
   return serialized(async () => {
     const token = await freshToken();
     if (!token) throw new Error("Session expired");
     const result = await CapacitorHttp.get({
-      url: TEST_ORIGIN + "/.netlify/identity/user", disableRedirects: true,
+      url: PRODUCTION_ORIGIN + "/.netlify/identity/user", disableRedirects: true,
       headers: { Authorization: "Bearer " + token },
     });
     const member = result.data;
