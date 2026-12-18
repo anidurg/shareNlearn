@@ -32,25 +32,16 @@ function serialized<T>(operation: () => Promise<T>): Promise<T> {
   return next;
 }
 
-let loginStage = "not started";
-export function nativeLoginDiagnostic() { return loginStage; }
 class GrantRejected extends Error {}
 async function grant(kind: "password" | "refresh_token", data: Record<string, string>): Promise<Session> {
-  loginStage = "identity transport";
   const result = await CapacitorHttp.request({
     url: PRODUCTION_ORIGIN + "/.netlify/identity/token",
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" },
     data: Object.entries({ grant_type: kind, ...data }).map(([key, value]) => encodeURIComponent(key) + "=" + encodeURIComponent(value)).join("&"), responseType: "json", disableRedirects: true,
   });
-  loginStage = [400, 401, 403, 404, 422, 429, 500, 502, 503].includes(result.status) ? "identity HTTP " + result.status : "identity response";
   if ([400, 401, 403].includes(result.status)) {
     // Report only fixed error categories, never response text or credentials.
-    const allowed = ["invalid_grant", "invalid_request", "invalid_credentials",
-      "unsupported_grant_type", "unauthorized_client", "invalid_client", "access_denied"];
-    const code = [result.data?.error, result.data?.error_code]
-      .find(value => typeof value === "string" && allowed.includes(value));
-    loginStage += " " + (code ?? "unknown");
     throw new GrantRejected("Session rejected.");
   }
   if (result.status !== 200) throw new Error("Identity temporarily unavailable.");
@@ -72,15 +63,11 @@ async function accept(next: Session): Promise<string> {
 
 export function signInFromIOS(email: string, password: string): Promise<string> {
   return serialized(async () => {
-    loginStage = "input validation";
     if (!email.trim() || !password) throw new Error("Enter your email and password.");
     session = undefined;
-    loginStage = "keychain clear";
     await storage.clear();
     const next = await grant("password", { username: email.trim(), password });
-    loginStage = "keychain save";
     const token = await accept(next);
-    loginStage = "complete";
     return token;
   });
 }
