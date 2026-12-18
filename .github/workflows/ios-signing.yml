@@ -10,7 +10,7 @@ jobs:
   validate:
     if: github.event_name == 'push' && github.event.head_commit.message == 'Sign production iOS candidate for verification only' && github.ref == 'refs/heads/release/ios-production-candidate'
     environment: ios-signing
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
