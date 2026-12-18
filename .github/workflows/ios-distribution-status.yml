@@ -1,0 +1,37 @@
+name: Read iOS distribution status
+on:
+  push:
+    branches: [release/ios-production-candidate]
+    paths: ['.github/workflows/ios-distribution-status.yml']
+permissions: {}
+jobs:
+  status:
+    if: github.event.head_commit.message == 'Read App Store version status only'
+    environment: ios-testflight
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Read version states without uploading or submitting
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+        run: |
+          node --input-type=module <<'JS'
+          import {sign} from 'node:crypto';
+          const {ASC_KEY_ID:kid, ASC_ISSUER_ID:iss, ASC_PRIVATE_KEY:encoded}=process.env;
+          const key=Buffer.from(encoded,'base64');
+          const iat=Math.floor(Date.now()/1000);
+          const data=[{alg:'ES256',kid,typ:'JWT'},{iss,iat,exp:iat+120,aud:'appstoreconnect-v1'}].map(x=>Buffer.from(JSON.stringify(x)).toString('base64url')).join('.');
+          const jwt=data+'.'+sign('sha256',Buffer.from(data),{key,dsaEncoding:'ieee-p1363'}).toString('base64url');
+          async function read(path) {
+            const r=await fetch('https://api.appstoreconnect.apple.com/v1/'+path,{method:'GET',redirect:'error',headers:{Authorization:'Bearer '+jwt}});
+            if(!r.ok) throw Error('App Store Connect HTTP '+r.status);
+            return (await r.json()).data;
+          }
+          const apps=await read('apps?filter[bundleId]=com.sharenlearn.app');
+          if(apps.length!==1) throw Error('Expected one app');
+          const versions=await read('apps/'+apps[0].id+'/appStoreVersions?filter[platform]=IOS&limit=10');
+          console.log('iOS version count',versions.length);
+          for(const {attributes:a} of versions) console.log('iOS version',a.versionString,a.appStoreState);
+          JS
