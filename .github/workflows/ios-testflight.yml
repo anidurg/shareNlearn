@@ -1,4 +1,4 @@
-name: iOS TestFlight Build 24 internal assignment
+name: iOS TestFlight Build 26 internal assignment
 on:
   push:
     branches: [release/ios-production-candidate]
@@ -8,7 +8,7 @@ permissions:
   actions: read
 jobs:
   validate:
-    if: github.ref == 'refs/heads/release/ios-production-candidate' && github.event_name == 'push' && github.event.head_commit.message == 'Upload and assign TestFlight Build 24 to Share & Learn Internal Testers' && github.run_attempt == 1
+    if: github.ref == 'refs/heads/release/ios-production-candidate' && github.event_name == 'push' && github.event.head_commit.message == 'Upload and assign TestFlight Build 26 to Share & Learn Internal Testers' && github.run_attempt == 1
     environment: ios-testflight
     runs-on: macos-15-intel
     timeout-minutes: 35
@@ -18,11 +18,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          gh api repos/${{ github.repository }}/actions/runs/50446785739 | jq -e '.conclusion == "success" and .head_branch == "release/ios-production-candidate" and .head_sha == "4b7c74f63639050f7b962ca5af2dca63eb1b6790" and .path == ".github/workflows/ios-signing.yml"' >/dev/null
-          gh api repos/${{ github.repository }}/actions/artifacts/17293022297/zip > candidate.zip
-          echo "17875dde3035f5c47ac93b7dc43380dd8d3f02405bf8b1157cf51a363f5f1020  candidate.zip" | shasum -a 256 -c -
+          gh api repos/${{ github.repository }}/actions/runs/50449300274 | jq -e '.conclusion == "success" and .head_branch == "release/ios-production-candidate" and .head_sha == "5eb64246cae24b18a492572df436e8398d5a9a24" and .path == ".github/workflows/ios-signing.yml"' >/dev/null
+          gh api repos/${{ github.repository }}/actions/artifacts/17293403540/zip > candidate.zip
+          echo "c0a521c60c440eb9b62509841dbf53a88ae9b2408c2907edafe80495520e1e85  candidate.zip" | shasum -a 256 -c -
           unzip -q candidate.zip ShareAndLearn.ipa -d signed
-      - name: Confirm signed artifact and assign processed Build 24 to internal testers
+      - name: Confirm signed artifact and assign processed Build 26 to internal testers
         shell: bash
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
@@ -45,11 +45,11 @@ jobs:
           test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$APP/Info.plist")" = com.sharenlearn.app
           codesign --verify --deep --strict "$APP"
           test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$APP/Info.plist")" = "1.0"
-          test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleVersion' "$APP/Info.plist")" = "24"
+          test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleVersion' "$APP/Info.plist")" = "26"
           EXT="$APP/PlugIns/ShareExtension.appex"
           codesign --verify --strict "$EXT"
           test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$EXT/Info.plist")" = com.sharenlearn.app.ShareExtension
-          test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleVersion' "$EXT/Info.plist")" = "24"
+          test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleVersion' "$EXT/Info.plist")" = "26"
           export API_PRIVATE_KEYS_DIR="$DIR/keys"
           xcrun altool --validate-app -f signed/ShareAndLearn.ipa -t ios --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
           xcrun altool --upload-app -f signed/ShareAndLearn.ipa -t ios --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
@@ -82,13 +82,13 @@ jobs:
             g.attributes.isInternalGroup===true && g.attributes.name==='Share & Learn Internal Testers'),'internal group');
           console.log('Verified internal group',group.attributes.name);
           for(let i=0;i<40;i++){
-            const builds=await api('builds?filter[app]='+app.id+'&filter[version]=24&limit=200');
+            const builds=await api('builds?filter[app]='+app.id+'&filter[version]=26&limit=200');
             let build;
             for (const item of builds) {
               const train=await api('builds/'+item.id+'/preReleaseVersion');
               if(train.attributes.version==='1.0' && train.attributes.platform==='IOS') build=item;
             }
-            console.log('Build 24:',build?.attributes.processingState||'awaiting processing');
+            console.log('Build 26:',build?.attributes.processingState||'awaiting processing');
             if(build && (build.attributes.expired || ['FAILED','INVALID'].includes(build.attributes.processingState))) throw Error('Build not eligible');
             if(build?.attributes.processingState==='VALID'){
               const state=async()=> {
@@ -103,7 +103,7 @@ jobs:
                 await api('betaGroups/'+group.id+'/relationships/builds',{data:[{type:'builds',id:build.id}]});
               }
               if(!await assigned()){ await new Promise(resolve=>setTimeout(resolve,15000)); continue; }
-              console.log('Confirmed 1.0 (24) assignment to',group.attributes.name);
+              console.log('Confirmed 1.0 (26) assignment to',group.attributes.name);
               if(['IN_BETA_TESTING','READY_FOR_BETA_TESTING'].includes(await state())) process.exit(0);
             }
             await new Promise(resolve=>setTimeout(resolve,30000));
