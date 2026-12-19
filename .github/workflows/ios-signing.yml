@@ -205,4 +205,4 @@ jobs:
 
 # Validate authenticated playback of saved recordings.
 
-# Verify one-step file sharing for all four supported formats.
+# Verify separate browser and native file paths for all four formats.
