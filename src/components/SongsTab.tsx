@@ -1,3 +1,5 @@
+import { NativeRecording } from "./NativeRecording";
+import { isNativeIOS } from "../ios";
 import { useMemo, useState, type ReactNode } from "react";
 import {
   audioUrl,
@@ -197,7 +199,7 @@ export function SongsTab({
           <FieldAnswers values={open.fieldValues} />
 
           {/* A song may be words alone, in which case there is nothing to play. */}
-          {open.blobKey && (
+          {open.blobKey && isNativeIOS() ? <NativeRecording path={"/api/audio/" + open.id} /> : open.blobKey && (
             <audio controls preload="none" src={audioUrl(open.id, open.blobKey)} className="song-detail-audio" />
           )}
 
@@ -392,7 +394,7 @@ function SongRow({
       <span className="song-row-by">{song.memberName}</span>
       <span className="song-row-date">{formatDate(song.createdAt)}</span>
       <span className="song-row-actions">
-        {song.blobKey && (
+        {song.blobKey && isNativeIOS() ? <NativeRecording path={"/api/audio/" + song.id} /> : song.blobKey && (
           <IconButton
             icon={playing ? "stop" : "play"}
             label={playing ? "Stop the recording" : "Play the recording"}
@@ -406,7 +408,7 @@ function SongRow({
         {share}
         {menu}
       </span>
-      {playing && song.blobKey && (
+      {!isNativeIOS() && playing && song.blobKey && (
         <audio controls autoPlay src={audioUrl(song.id, song.blobKey)} className="song-row-audio" />
       )}
     </li>

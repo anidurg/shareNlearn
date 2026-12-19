@@ -1,3 +1,5 @@
+import { NativeRecording } from "./NativeRecording";
+import { isNativeIOS } from "../ios";
 import { useState } from "react";
 import { audioUrl, formatDate, formatDuration, type ItemType } from "../api";
 import { canManageShare } from "../manage";
@@ -224,7 +226,7 @@ export function LibraryTab({
                   : ""}
               </p>
               {/* A song may be words alone, in which case there is nothing to play. */}
-              {song.blobKey && (
+              {song.blobKey && isNativeIOS() ? <NativeRecording path={"/api/audio/" + song.id} /> : song.blobKey && (
                 <audio controls preload="none" src={audioUrl(song.id, song.blobKey)} className="card-audio" />
               )}
               <SongLyrics song={song} store={store} canEdit={canManageShare(store, userId, song)} />

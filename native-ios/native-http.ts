@@ -1,25 +1,25 @@
 import { Capacitor, CapacitorHttp, registerPlugin } from "@capacitor/core";
 import { nativeApiRequest } from "../src/native-api";
 
-// Fixed development backend; never take the destination from a share or URL.
-const TEST_ORIGIN = "https://share-n-learn-ios-test.netlify.app";
+// Fixed production backend; never take the destination from a share or URL.
+const PRODUCTION_ORIGIN = "https://share-n-learn.netlify.app";
 
 export function requestFromIOS(path: string, accessToken: string, init?: RequestInit) {
   if (!Capacitor.isNativePlatform() || Capacitor.getPlatform() !== "ios") {
     throw new Error("Native HTTP is available only inside the iOS app.");
   }
-  return nativeApiRequest(CapacitorHttp, TEST_ORIGIN, path, accessToken, init);
+  return nativeApiRequest(CapacitorHttp, PRODUCTION_ORIGIN, path, accessToken, init);
 }
 
 type Session = { accessToken: string; refreshToken: string; expiresAt: number };
 const storage = registerPlugin<{
-  openAttachment(input: {key:string;ext:string;token:string}): Promise<void>;
-  googleLogin(): Promise<{refreshToken:string}>;
+  openAttachment(input: {key:string;ext:string;token:string} | {recordingPath:string;token:string}): Promise<void>;
   save(options: { refreshToken: string }): Promise<void>;
   load(): Promise<{ hasSession: boolean; refreshToken?: string }>;
   clear(): Promise<void>;
 }>("NativeSession");
 let session: Session | undefined;
+let accountGeneration = 0;
 let queue: Promise<unknown> = Promise.resolve();
 
 function serialized<T>(operation: () => Promise<T>): Promise<T> {
@@ -33,25 +33,16 @@ function serialized<T>(operation: () => Promise<T>): Promise<T> {
   return next;
 }
 
-let loginStage = "not started";
-export function nativeLoginDiagnostic() { return loginStage; }
 class GrantRejected extends Error {}
 async function grant(kind: "password" | "refresh_token", data: Record<string, string>): Promise<Session> {
-  loginStage = "identity transport";
   const result = await CapacitorHttp.request({
-    url: TEST_ORIGIN + "/.netlify/identity/token",
+    url: PRODUCTION_ORIGIN + "/.netlify/identity/token",
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" },
     data: Object.entries({ grant_type: kind, ...data }).map(([key, value]) => encodeURIComponent(key) + "=" + encodeURIComponent(value)).join("&"), responseType: "json", disableRedirects: true,
   });
-  loginStage = [400, 401, 403, 404, 422, 429, 500, 502, 503].includes(result.status) ? "identity HTTP " + result.status : "identity response";
   if ([400, 401, 403].includes(result.status)) {
     // Report only fixed error categories, never response text or credentials.
-    const allowed = ["invalid_grant", "invalid_request", "invalid_credentials",
-      "unsupported_grant_type", "unauthorized_client", "invalid_client", "access_denied"];
-    const code = [result.data?.error, result.data?.error_code]
-      .find(value => typeof value === "string" && allowed.includes(value));
-    loginStage += " " + (code ?? "unknown");
     throw new GrantRejected("Session rejected.");
   }
   if (result.status !== 200) throw new Error("Identity temporarily unavailable.");
@@ -73,20 +64,12 @@ async function accept(next: Session): Promise<string> {
 
 export function signInFromIOS(email: string, password: string): Promise<string> {
   return serialized(async () => {
-    loginStage = "input validation";
     if (!email.trim() || !password) throw new Error("Enter your email and password.");
+    ++accountGeneration;
     session = undefined;
-    loginStage = "keychain clear";
     await storage.clear();
     const next = await grant("password", { username: email.trim(), password });
-    loginStage = "server verification";
-    const probe = await requestFromIOS("/api/native-auth-probe", next.accessToken);
-    if (!probe.ok || (await probe.json()).authenticated !== true) {
-      throw new Error("Native session verification failed.");
-    }
-    loginStage = "keychain save";
     const token = await accept(next);
-    loginStage = "complete";
     return token;
   });
 }
@@ -111,7 +94,44 @@ export function restoreIOSSession(): Promise<boolean> {
   return serialized(async () => Boolean(await freshToken()));
 }
 
+// Use an already-valid session immediately, even while the feed is loading.
+// Only token rotation and account changes must go through the session queue.
+const pendingReads = new WeakMap<Session, Map<string, Promise<Response>>>();
+async function readDestination(path: string, init?: RequestInit): Promise<Response> {
+  const generation = accountGeneration;
+  const owner = session && session.expiresAt > Date.now() + 120000
+    ? session
+    : await serialized(async () => (await freshToken()) ? session : undefined);
+  if (generation !== accountGeneration || !owner || owner !== session) throw new Error("Sign in required.");
+  let pending = pendingReads.get(owner);
+  if (!pending) pendingReads.set(owner, pending = new Map());
+  const existing = pending.get(path);
+  if (!init && existing) return (await existing).clone();
+  const request = fetchDestination(path, owner.accessToken, generation, init);
+  if (!init) pending.set(path, request);
+  try {
+    const result = await request;
+    return init ? result : result.clone();
+  } finally {
+    if (pending.get(path) === request) pending.delete(path);
+  }
+}
+
+async function fetchDestination(path: string, token: string, generation: number, init?: RequestInit) {
+  const response = await requestFromIOS(path, token, init);
+  if (generation !== accountGeneration || !session) throw new Error("Session changed. Please retry.");
+  if (response.status !== 401) return response;
+  return serialized(async () => {
+    if (generation !== accountGeneration || !session) throw new Error("Session changed. Please retry.");
+    const next = session.accessToken === token ? await freshToken(true) : session.accessToken;
+    return next ? requestFromIOS(path, next, init) : response;
+  });
+}
+
 export function authenticatedIOSRequest(path: string, init?: RequestInit): Promise<Response> {
+  if ((init?.method ?? "GET") === "GET" && /^\/api\/circles(?:\/\d+\/(?:categories|folders))?$/.test(path)) {
+    return readDestination(path, init);
+  }
   return serialized(async () => {
     const token = await freshToken();
     if (!token) throw new Error("Sign in required.");
@@ -125,13 +145,14 @@ export function authenticatedIOSRequest(path: string, init?: RequestInit): Promi
 export function logoutFromIOS(): Promise<boolean> {
   return serialized(async () => {
     const token = session?.accessToken;
+    ++accountGeneration;
     session = undefined;
     await storage.clear();
     // Local logout is complete even when the remote service is unavailable.
     if (token) {
       try {
         const response = await CapacitorHttp.request({
-          url: TEST_ORIGIN + "/.netlify/identity/logout",
+          url: PRODUCTION_ORIGIN + "/.netlify/identity/logout",
           method: "POST", headers: { Authorization: "Bearer " + token },
           responseType: "text", disableRedirects: true,
         });
@@ -144,36 +165,12 @@ export function logoutFromIOS(): Promise<boolean> {
   });
 }
 
-const previewUpload = registerPlugin<{uploadPreviewVideo(options: {id:string;circle:string;category:string;folder:string;title:string;note:string;token:string}):Promise<{stored:boolean}>}>("NativeSession");
-export function uploadPreviewVideo(details: {id:string;circle:string;category:string;folder:string;title:string;note:string}): Promise<{stored:boolean}> {
-  return serialized(async () => {
-    const token = await freshToken();
-    if (!token) throw new Error("Sign in required");
-    return previewUpload.uploadPreviewVideo({...details,token});
-  });
-}
-
-export function googleAvailable() {
-  return CapacitorHttp.get({ url: TEST_ORIGIN + "/.netlify/identity/settings", disableRedirects: true })
-    .then(r => r.status === 200 && r.data?.external?.google === true);
-}
-
-export function googleSignIn() {
-  return serialized(async () => {
-    const { refreshToken } = await storage.googleLogin();
-    const next = await grant("refresh_token", { refresh_token: refreshToken });
-    const probe = await requestFromIOS("/api/native-auth-probe", next.accessToken);
-    if (!probe.ok || !(await probe.json()).authenticated) throw new Error("Login failed");
-    await accept(next);
-  });
-}
-
 export function currentMember() {
   return serialized(async () => {
     const token = await freshToken();
     if (!token) throw new Error("Session expired");
     const result = await CapacitorHttp.get({
-      url: TEST_ORIGIN + "/.netlify/identity/user", disableRedirects: true,
+      url: PRODUCTION_ORIGIN + "/.netlify/identity/user", disableRedirects: true,
       headers: { Authorization: "Bearer " + token },
     });
     const member = result.data;
@@ -188,4 +185,14 @@ export function openAttachment(key:string, ext:string) {
     if (!token) throw new Error("Sign in required");
     await storage.openAttachment({key,ext,token});
   });
+}
+
+export async function playRecording(recordingPath: string) {
+  if (!/^\/api\/(audio\/[1-9]\d{0,15}|shared\/[A-Za-z0-9_-]{8,256}\/audio)$/.test(recordingPath)) {
+    throw new Error("Invalid recording");
+  }
+  const token = session && session.expiresAt > Date.now() + 120000
+    ? session.accessToken : await serialized(() => freshToken());
+  if (!token) throw new Error("Sign in required");
+  await storage.openAttachment({recordingPath, token});
 }

@@ -222,6 +222,8 @@ export function useShareAndLearn(userId: string | null, ready = true) {
   const [saves, setSaves] = useState<{ itemType: ItemType; itemId: number; createdAt: string }[]>([]);
   const [libraryItems, setLibraryItems] = useState<LibraryItems>({});
   const [learnedWordIds, setLearnedWordIds] = useState<number[]>([]);
+  const [circleStatus, setCircleStatus] = useState<"loading" | "ready" | "error">("loading");
+  const circleRequest = useRef(0);
   const [circles, setCircles] = useState<Circle[]>([]);
   const [discoverCircles, setDiscoverCircles] = useState<Circle[]>([]);
   const [circleInvitations, setCircleInvitations] = useState<CircleInvitation[]>([]);
@@ -316,15 +318,19 @@ export function useShareAndLearn(userId: string | null, ready = true) {
    * they should — those are conversations, and a visitor is not in one.
    */
   const loadCircles = useCallback(async () => {
+    const request = ++circleRequest.current;
+    setCircleStatus("loading");
     try {
       const state = await fetchCircles();
-      if (!isCurrent(userId)) return;
+      if (!isCurrent(userId) || request !== circleRequest.current) return;
+      if (!Array.isArray(state.circles)) throw new Error("Invalid circle list");
       setCircles(state.circles);
+      setCircleStatus("ready");
       setDiscoverCircles(state.discover);
       setCircleInvitations(state.invitations);
       setCircleRequests(state.requests);
     } catch {
-      // A circles hiccup should not take the shared feed down with it.
+      if (isCurrent(userId) && request === circleRequest.current) setCircleStatus("error");
     }
   }, [isCurrent, userId]);
 
@@ -385,6 +391,10 @@ export function useShareAndLearn(userId: string | null, ready = true) {
   useEffect(() => {
     if (populatedFor.current === userId) return;
     populatedFor.current = userId;
+    ++circleRequest.current;
+    setCircleStatus("loading");
+    countedCircles.current.clear();
+    folderedCircles.current.clear();
     setSongs([]);
     setRecipes([]);
     setFacts([]);
@@ -424,6 +434,7 @@ export function useShareAndLearn(userId: string | null, ready = true) {
    */
   const loadCircleCategories = useCallback(async (circleId: number) => {
     const list = await fetchCircleCategories(circleId);
+    if (!isCurrent(userId)) return list;
     countedCircles.current.add(circleId);
     setCircleCategories((prev) => ({ ...prev, [circleId]: list }));
     setCategories((prev) => [
@@ -431,7 +442,7 @@ export function useShareAndLearn(userId: string | null, ready = true) {
       ...activeCategories(list),
     ]);
     return list;
-  }, []);
+  }, [isCurrent, userId]);
 
   /** A circle that has been left or closed takes its categories with it. */
   const forgetCircleCategories = useCallback((circleId: number) => {
@@ -465,8 +476,11 @@ export function useShareAndLearn(userId: string | null, ready = true) {
    * and every mutation below answers with the whole tree.
    */
   const loadCircleFolders = useCallback(
-    async (circleId: number) => takeFolders(circleId, await fetchCircleFolders(circleId)),
-    [takeFolders],
+    async (circleId: number) => {
+      const list = await fetchCircleFolders(circleId);
+      return isCurrent(userId) ? takeFolders(circleId, list) : list;
+    },
+    [takeFolders, isCurrent, userId],
   );
 
   /**
@@ -603,10 +617,10 @@ export function useShareAndLearn(userId: string | null, ready = true) {
    */
   useEffect(() => {
     if (!ready) return;
+    loadCircles();
     reload();
     loadNotifications();
     loadInvites();
-    loadCircles();
     loadCategories();
     loadContacts();
     loadAccess();
@@ -981,6 +995,7 @@ export function useShareAndLearn(userId: string | null, ready = true) {
     savedKeys,
     learnedWordIds: learnedSet,
     circles,
+    circleStatus,
     discoverCircles,
     circleInvitations,
     circleRequests,

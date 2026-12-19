@@ -1,3 +1,5 @@
+import { NativeRecording } from "./NativeRecording";
+import { isNativeIOS } from "../ios";
 import { useEffect, useMemo, useState } from "react";
 import {
   audioUrl,
@@ -1016,7 +1018,7 @@ export function CircleFeedList({
                 <p className="byline">
                   Shared by {entry.memberName} · {formatDate(entry.createdAt)}
                 </p>
-                {entry.itemType === "song" && playing === entry.id && (
+                {!isNativeIOS() && entry.itemType === "song" && playing === entry.id && (
                   <audio
                     controls
                     autoPlay
@@ -1047,7 +1049,7 @@ export function CircleFeedList({
                 )}
               </div>
               <div className="feed-actions">
-                {action === "play" && (
+                {action === "play" && isNativeIOS() ? <NativeRecording path={"/api/audio/" + entry.id} /> : action === "play" && (
                   <EntryActionButton
                     action={action}
                     open={open}

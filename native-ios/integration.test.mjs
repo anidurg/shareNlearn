@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {nativeApiUrl, nativeApiRequest} from "../src/native-api.ts";
 import {attachmentId} from "../netlify/lib/attachment-id.ts";
 
-const origin = "https://share-n-learn-ios-test.netlify.app";
+const origin = "https://share-n-learn.netlify.app";
 test("restrict native credentials to isolated API routes", () => {
   for (const path of ["https://example.org/api/files","//example.org","/api/../admin","/api/%2e%2e/settings","/api/foo#test","/api/\\bad"]) {
     assert.throws(() => nativeApiUrl(origin,path));
@@ -38,11 +38,11 @@ test("retries reuse an attachment only for matching member, metadata and content
   assert.notEqual(id(),id("abc","other.pdf"));
   assert.notEqual(id(),id("abc",undefined,[2,1]));
 });
-test("diagnostics remain read-only", async () => {
-  const http = {request:async () => assert.fail("unexpected network request")};
+test("production rejects test routes and test hosts", async () => {
+  assert.throws(() => nativeApiUrl("https://share-n-learn-ios-test.netlify.app","/api/my-access"));
   for (const path of ["/api/native-auth-probe","/api/native-test-circles"]) {
     assert.throws(() => nativeApiUrl(origin,path+"?test"));
-    await assert.rejects(nativeApiRequest(http,origin,path,"test",{method:"POST"}), /method/);
+    assert.throws(() => nativeApiUrl(origin,path));
   }
 });
 
@@ -92,4 +92,42 @@ test("all four details screens use local metadata until the user requests upload
     assert.deepEqual([...new Uint8Array(await file.arrayBuffer())],[1,2,3]);
     assert.equal(reads,2);
   }
+});
+
+import { destinations } from "../src/share-destinations.ts";
+test("700 KB WhatsApp M4A uses Songs without an extra upload field", async () => {
+  const clip = localImport({id:"test",format:"m4a",size:700*1024}, {});
+  assert.equal(clip.file.type,"audio/mp4");
+  const audio = {uploadKind:"audio", file:clip.file, fileType:null};
+  const song = {itemType:"song", fields:[]};
+  const field = {kind:"file", uploadKind:"audio", maxBytes:null, audioWays:["upload"]};
+  const custom = {itemType:null, fields:[field]};
+  assert.equal(destinations([song],audio).song, song);
+  assert.deepEqual(destinations([custom,song],audio).fields,[custom]);
+  assert.equal(destinations([{...song,hidden:true}],audio).song,undefined);
+  for (const change of [{hidden:true},{audioWays:["record"]},{uploadKind:"document"},{maxBytes:600*1024}]) {
+    assert.deepEqual(destinations([{fields:[{...field,...change}]}],audio).fields,[]);
+  }
+  for (const uploadKind of ["video","document"]) {
+    const candidate = {...audio,uploadKind,fileType:uploadKind==="document"?"pdf":null};
+    const category = {fields:[{...field,uploadKind,fileTypes:["pdf"]}]};
+    assert.equal(destinations([song],candidate).song,undefined);
+    assert.deepEqual(destinations([category],candidate).fields,[category]);
+  }
+});
+
+test("WhatsApp audio offers one primary recording path and separate shloka fields", () => {
+  const field = {kind:"file", uploadKind:"audio", audioWays:["upload"], maxBytes:null};
+  const song = {itemType:"song", fields:[field]};
+  const shloka = {itemType:null, name:"Shlokas", fields:[field]};
+  const pdf = {itemType:null, name:"Readings", fields:[{...field,uploadKind:"document",fileTypes:["pdf"]}]};
+  for (const format of ["m4a","mp3"]) {
+    const {file} = localImport({format,id:"local",size:700*1024},{});
+    const options = destinations([song,shloka,pdf],{file,uploadKind:"audio",fileType:null});
+    assert.equal(options.song,song);
+    assert.deepEqual(options.fields,[shloka]);
+  }
+  const options = destinations([song,shloka,pdf],{file:{size:1000},uploadKind:"document",fileType:"pdf"});
+  assert.equal(options.song,undefined);
+  assert.deepEqual(options.fields,[pdf]);
 });

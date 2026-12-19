@@ -1,5 +1,4 @@
 // Native transport foundation. Bundled separately for Capacitor.
-// Use an explicit isolated test origin until the complete native auth flow is tested.
 type NativeHttp = {
   request(options: {
     url: string;
@@ -12,16 +11,15 @@ type NativeHttp = {
   }): Promise<{ status: number; data: unknown; headers: Record<string, string> }>;
 };
 
-// Keep the diagnostic endpoints read-only even inside the signed app.
 const resources = new Set(
-  "admin audio blocks bookmarks books circle-covers circles discussions email-signin experiences facts field-audio field-files field-video files guidelines hidden invites items library members my-access my-categories my-members native-auth-probe native-test-circles notifications photos posts recipes remedies reports settings shared shares songs transliterate uploads words".split(" "),
+  "admin audio blocks bookmarks books circle-covers circles discussions email-signin experiences facts field-audio field-files field-video files guidelines hidden invites items library members my-access my-categories my-members notifications photos posts recipes remedies reports settings shared shares songs transliterate uploads words".split(" "),
 );
 
 export function nativeApiUrl(origin: string, path: string): string {
   const base = new URL(origin);
   if (base.origin !== origin ||
-      origin !== "https://share-n-learn-ios-test.netlify.app") {
-    throw new Error("Native API requires an isolated Share & Learn test origin.");
+      origin !== "https://share-n-learn.netlify.app") {
+    throw new Error("Native API requires the Share & Learn production origin.");
   }
   if (!/^\/api\/[\w/-]+(?:\?[^#\\\s]*)?$/.test(path) || path.includes("//")) {
     throw new Error("Native API requires a relative API path.");

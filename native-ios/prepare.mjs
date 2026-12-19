@@ -6,6 +6,7 @@ const www = new URL('./www/', import.meta.url);
 await access(new URL('index.html', dist));
 await rm(www, { recursive: true, force: true });
 await cp(dist, www, { recursive: true });
+await rm(new URL('native-auth-check.html', www), {force:true});
 // Bundle the native-only adapter using the already installed Vite/esbuild toolchain.
 execFileSync(fileURLToPath(new URL('../node_modules/.bin/esbuild', import.meta.url)), [
   fileURLToPath(new URL('./native-http.ts', import.meta.url)),

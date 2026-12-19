@@ -9,7 +9,7 @@ final class InboxViewController: UIViewController {
     private let limit = 50 * 1024 * 1024
 
     static func inbox() -> URL? {
-        FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: "group.com.sharenlearn.app")?.appendingPathComponent("IncomingVideos", isDirectory: true)
+        FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: "group.com.sharenlearn.app")?.appendingPathComponent("ProductionInbox", isDirectory: true)
     }
 
     static func pendingVideos() throws -> [URL] {

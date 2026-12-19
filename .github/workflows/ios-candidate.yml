@@ -1,0 +1,59 @@
+name: Validate unsigned iOS candidate
+on:
+  push:
+    branches: [release/ios-production-candidate]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    if: github.ref == 'refs/heads/release/ios-production-candidate'
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Select Xcode with iOS 26 SDK or later
+        shell: bash
+        run: |
+          set -euo pipefail
+          XCODE=$(python3 - <<'PY'
+          import glob, re
+          candidates=[]
+          for p in glob.glob('/Applications/Xcode*.app'):
+              m=re.fullmatch(r'/Applications/Xcode_(\d+(?:\.\d+)*)\.app',p)
+              if m and int(m.group(1).split('.')[0]) == 26:
+                  candidates.append((tuple(map(int,m.group(1).split('.'))),p))
+          if not candidates:
+              raise SystemExit('No Xcode 26 installation found on runner')
+          print(max(candidates)[1])
+          PY
+          )
+          sudo xcode-select -s "$XCODE/Contents/Developer"
+          xcodebuild -version
+          SDK=$(xcrun --sdk iphoneos --show-sdk-version)
+          echo "iOS SDK: $SDK"
+          test "${SDK%%.*}" -ge 26
+      - name: Verify share sheet matching before signing
+        run: xcrun swift native-ios/test-share-rule.swift native-ios/share-extension/Info.plist
+      - name: Test API boundaries and prepare the native project
+        run: |
+          npm ci --no-audit --no-fund
+          node --experimental-strip-types --test native-ios/integration.test.mjs
+          npx tsc --noEmit
+          SHARE_N_LEARN_NATIVE_RELEASE=1 npm run build
+          cd native-ios
+          npm ci --no-audit --no-fund
+          npm audit --omit=dev --audit-level=critical
+          node prepare.mjs
+          npx cap add ios
+          npx cap sync ios
+          ruby add-share-extension.rb
+          xcodebuild -workspace ios/App/App.xcworkspace -scheme App -configuration Release -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/Derived" CODE_SIGNING_ALLOWED=NO build
+          APP="$RUNNER_TEMP/Derived/Build/Products/Release-iphoneos/App.app"
+          test -f "$APP/PlugIns/ShareExtension.appex/ShareExtension"
+          test ! -e "$APP/public/native-auth-check.html"
+          grep -Fq 'https://share-n-learn.netlify.app' "$APP/public/native-http.js"
+          if grep -rFl 'share-n-learn-ios-test.netlify.app' "$APP/public"; then exit 1; fi

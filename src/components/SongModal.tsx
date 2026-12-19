@@ -1,3 +1,5 @@
+import { NativeRecording } from "./NativeRecording";
+import { isNativeIOS } from "../ios";
 import { useEffect, useRef, useState } from "react";
 import {
   AUDIO_ACCEPT,
@@ -109,12 +111,8 @@ export function SongModal({
 }) {
   const editing = Boolean(song);
   const canRecord = canRecordAudio;
-  // Editing opens on "keep": the recording that is there is almost always the one
-  // the member meant, and the two ways of replacing it are beside it for the take
-  // that came out badly. On a new share the default is to sing it, unless this
-  // browser cannot — in which case starting on a disabled choice would only look
-  // broken.
-  const [way, setWay] = useState<Way>("keep");
+  const importedAudio = editing ? null : prefill?.songFile ?? null;
+  const [way, setWay] = useState<Way>(importedAudio ? "upload" : "keep");
   const [songName, setSongName] = useState(song?.songName ?? prefill?.title ?? "");
   const [composer, setComposer] = useState(song?.composer ?? "");
   const [raga, setRaga] = useState(song?.raga ?? "");
@@ -201,7 +199,7 @@ export function SongModal({
    */
   const [threadFailed, setThreadFailed] = useState(false);
 
-  const [file, setFile] = useState<File | null>(null);
+  const [file, setFile] = useState<File | null>(importedAudio);
   /**
    * Whether the picker has been widened to show every file on the device.
    *
@@ -423,6 +421,7 @@ export function SongModal({
                   .filter(Boolean)
                   .join(" · ")}
               </p>
+              {isNativeIOS() ? <NativeRecording path={"/api/audio/" + song.id} /> : <>
               <audio
                 controls
                 preload="none"
@@ -434,6 +433,7 @@ export function SongModal({
                   Open the recording in a new tab
                 </a>
               </p>
+              </>}
             </div>
           )}
 
@@ -460,7 +460,7 @@ export function SongModal({
         {way === "upload" && (
           <>
             <label className="field field-file">
-              <span>{editing && song?.blobKey ? "New audio file" : "Audio file"}</span>
+              <span>{importedAudio && file === importedAudio ? "Recording attached · Choose a replacement (optional)" : editing && song?.blobKey ? "New audio file" : "Audio file"}</span>
               <input
                 type="file"
                 // Widened only on request. `AUDIO_ACCEPT` names every audio
@@ -468,7 +468,7 @@ export function SongModal({
                 // phone's picker filters by file type and greys out whatever the
                 // wildcard did not expand to cover — which is most of them.
                 accept={showEveryFile ? undefined : AUDIO_ACCEPT}
-                onChange={(e) => handleFile(e.target.files?.[0] ?? null)}
+                onChange={(e) => handleFile(e.target.files?.[0] ?? importedAudio)}
                 disabled={busy}
               />
               <span className="field-hint">
