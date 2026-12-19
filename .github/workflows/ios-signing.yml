@@ -202,3 +202,5 @@ jobs:
 # Verify the native recording handoff and field filters before signing.
 
 # Verify the no-reselection flow for WhatsApp imports.
+
+# Validate authenticated playback of saved recordings.

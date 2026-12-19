@@ -1,4 +1,5 @@
 export type NativeAuth = {
+  playRecording(path: string): Promise<void>;
   openAttachment(key:string, ext:string): Promise<void>;
   currentMember(): Promise<import("@netlify/identity").User>;
   signInFromIOS(email: string, password: string): Promise<string>;

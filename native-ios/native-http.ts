@@ -13,7 +13,7 @@ export function requestFromIOS(path: string, accessToken: string, init?: Request
 
 type Session = { accessToken: string; refreshToken: string; expiresAt: number };
 const storage = registerPlugin<{
-  openAttachment(input: {key:string;ext:string;token:string}): Promise<void>;
+  openAttachment(input: {key:string;ext:string;token:string} | {recordingPath:string;token:string}): Promise<void>;
   save(options: { refreshToken: string }): Promise<void>;
   load(): Promise<{ hasSession: boolean; refreshToken?: string }>;
   clear(): Promise<void>;
@@ -185,4 +185,14 @@ export function openAttachment(key:string, ext:string) {
     if (!token) throw new Error("Sign in required");
     await storage.openAttachment({key,ext,token});
   });
+}
+
+export async function playRecording(recordingPath: string) {
+  if (!/^\/api\/(audio\/[1-9]\d{0,15}|shared\/[A-Za-z0-9_-]{8,256}\/audio)$/.test(recordingPath)) {
+    throw new Error("Invalid recording");
+  }
+  const token = session && session.expiresAt > Date.now() + 120000
+    ? session.accessToken : await serialized(() => freshToken());
+  if (!token) throw new Error("Sign in required");
+  await storage.openAttachment({recordingPath, token});
 }

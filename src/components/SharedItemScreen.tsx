@@ -1,3 +1,5 @@
+import { NativeRecording } from "./NativeRecording";
+import { isNativeIOS } from "../ios";
 // src/components/SharedItemScreen.tsx
 // One item, read by somebody who was handed a link to it.
 //
@@ -536,7 +538,7 @@ function SharedSong({ song, token }: { song: Public<Song> & { hasAudio: boolean 
   return (
     <>
       {bits.length > 0 && <p className="card-meta">{bits.join(" · ")}</p>}
-      {song.hasAudio && (
+      {song.hasAudio && isNativeIOS() ? <NativeRecording path={sharedAudioUrl(token)} /> : song.hasAudio && (
         <audio controls preload="none" src={sharedAudioUrl(token)} className="song-detail-audio" />
       )}
       <SharedLyrics song={song} />

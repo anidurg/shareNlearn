@@ -39,3 +39,17 @@ test("Join a circle only appears for a confirmed empty list",()=>{
  assert.doesNotMatch(screen('error'),/Join a circle/)
  assert.match(screen('ready'),/Join a circle/)
 })
+
+test("recordings pass only a validated production path and current token to the native player",async()=>{
+ const played=[]
+ const mock={Capacitor:{isNativePlatform:()=>true,getPlatform:()=>'ios'},
+   registerPlugin:()=>({save:async()=>{},clear:async()=>{},load:async()=>({}),openAttachment:async input=>played.push(input)}),
+   CapacitorHttp:{request:async()=>({status:200,data:{access_token:'example',refresh_token:'fake',expires_in:3600}})}}
+ const api=component('native-ios/native-http.ts',mock)
+ await assert.rejects(api.playRecording('/api/audio/7'))
+ await api.signInFromIOS("example@example.invalid","test")
+ await api.playRecording('/api/audio/7')
+ for(const path of ['https://example.invalid/api/audio/7','/api/audio/../files','/api/audio/7?token=x','/api/files/test'])
+   await assert.rejects(api.playRecording(path))
+ assert.deepEqual(played,[{recordingPath:'/api/audio/7',token:'example'}])
+})

@@ -1,3 +1,5 @@
+import { NativeRecording } from "./NativeRecording";
+import { isNativeIOS } from "../ios";
 import { useEffect, useRef, useState } from "react";
 import {
   AUDIO_ACCEPT,
@@ -110,7 +112,6 @@ export function SongModal({
   const editing = Boolean(song);
   const canRecord = canRecordAudio;
   const importedAudio = editing ? null : prefill?.songFile ?? null;
-  const sharedImport = !!importedAudio || !!prefill?.attachment;
   const [way, setWay] = useState<Way>(importedAudio ? "upload" : "keep");
   const [songName, setSongName] = useState(song?.songName ?? prefill?.title ?? "");
   const [composer, setComposer] = useState(song?.composer ?? "");
@@ -287,7 +288,7 @@ export function SongModal({
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!songName.trim()) {
-      setError(sharedImport ? "Enter a title." : "Enter a song title.");
+      setError("Enter a song title.");
       return;
     }
     // The recording is optional, so what decides the path is whether there is any
@@ -374,7 +375,7 @@ export function SongModal({
       onSaved(saved);
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to share this item.");
+      setError(err instanceof Error ? err.message : "Unable to share the song.");
     } finally {
       setBusy(false);
     }
@@ -386,29 +387,23 @@ export function SongModal({
 
   return (
     <Modal
-      eyebrow={sharedImport ? "Shared file" : "Songs"}
-      title={importedAudio ? "Share recording" : editing ? "Edit song" : "Add a Song"}
+      eyebrow="Songs"
+      title={editing ? "Edit song" : "Add a Song"}
       onClose={onClose}
       busy={busy}
     >
       <form className="auth-form" onSubmit={handleSubmit}>
-        {!sharedImport && !editing && (
+        {!editing && (
           <p className="field-hint">
             Songs can include poems and devotional texts such as dEvaranAma, shloka, stotra and sukta.
           </p>
         )}
         <label className="field">
-          <span>{sharedImport ? "Title" : "Song title"}</span>
+          <span>Song title</span>
           <input required value={songName} onChange={(e) => setSongName(e.target.value)}
-            disabled={busy} autoFocus={!sharedImport} />
+            disabled={busy} autoFocus />
         </label>
 
-        {importedAudio ? (
-          <div className="field" role="status">
-            <strong>Recording attached</strong>
-            <span className="file-chosen">{importedAudio.name} · {formatBytes(importedAudio.size)}</span>
-          </div>
-        ) : <>
         <fieldset className="field song-way">
           <legend>Content</legend>
           <p className="field-hint">Add audio, lyrics, or both. At least one is required.</p>
@@ -426,6 +421,7 @@ export function SongModal({
                   .filter(Boolean)
                   .join(" · ")}
               </p>
+              {isNativeIOS() ? <NativeRecording path={"/api/audio/" + song.id} /> : <>
               <audio
                 controls
                 preload="none"
@@ -437,6 +433,7 @@ export function SongModal({
                   Open the recording in a new tab
                 </a>
               </p>
+              </>}
             </div>
           )}
 
@@ -463,7 +460,7 @@ export function SongModal({
         {way === "upload" && (
           <>
             <label className="field field-file">
-              <span>{editing && song?.blobKey ? "New audio file" : "Audio file"}</span>
+              <span>{importedAudio && file === importedAudio ? "Recording attached · Choose a replacement (optional)" : editing && song?.blobKey ? "New audio file" : "Audio file"}</span>
               <input
                 type="file"
                 // Widened only on request. `AUDIO_ACCEPT` names every audio
@@ -471,7 +468,7 @@ export function SongModal({
                 // phone's picker filters by file type and greys out whatever the
                 // wildcard did not expand to cover — which is most of them.
                 accept={showEveryFile ? undefined : AUDIO_ACCEPT}
-                onChange={(e) => handleFile(e.target.files?.[0] ?? null)}
+                onChange={(e) => handleFile(e.target.files?.[0] ?? importedAudio)}
                 disabled={busy}
               />
               <span className="field-hint">
@@ -526,8 +523,7 @@ export function SongModal({
         </label>
 
 
-        </>}
-        {!importedAudio && <details className="field">
+        <details className="field">
           <summary>Additional details</summary>
         <PhotoField
           photos={photos}
@@ -567,16 +563,12 @@ export function SongModal({
         )}
 
 
-        </details>}
         {/* Whatever the chosen circles decided a song here should also say, and the
             "+" that adds a question — which belongs to the people who answer for the
             circle, so a plain member sees the questions and no button. */}
         <SongFields
           store={store}
-          categories={importedAudio ? categories.map(category => ({
-            ...category,
-            fields: category.fields.filter(field => field.required || field.kind !== "file" || field.uploadKind !== "audio"),
-          })) : categories}
+          categories={categories}
           circleIds={circleIds}
           values={answers}
           onChange={setAnswers}
@@ -584,6 +576,7 @@ export function SongModal({
         />
 
 
+        </details>
         <div className="field">
           <span className="field-label">Share with</span>
         <VisibilityPicker
@@ -677,7 +670,7 @@ export function SongModal({
           </button>
         ) : (
           <button type="submit" className="btn btn-primary" disabled={busy}>
-            {busy ? "Sharing…" : importedAudio ? "Share recording" : editing ? "Save changes" : "Share the song"}
+            {busy ? "Sharing…" : editing ? "Save changes" : "Share the song"}
           </button>
         )}
       </form>

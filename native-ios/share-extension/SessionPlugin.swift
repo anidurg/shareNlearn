@@ -67,12 +67,28 @@ public class SessionPlugin: CAPPlugin, CAPBridgedPlugin {
     @objc func openAttachment(_ call: CAPPluginCall) {
         DispatchQueue.main.async {
             guard self.requireLocalApp(call) else { return }
-            guard let key = call.getString("key"), key.range(of: "^[a-zA-Z0-9_-]{8,128}$", options: .regularExpression) != nil,
-                  let ext = call.getString("ext"), ["mp4","m4a","mp3","pdf"].contains(ext),
-                  let token = call.getString("token"), !token.isEmpty,
-                  let url = URL(string: "https://share-n-learn.netlify.app/api/files/" + key)
+            guard let token = call.getString("token"), !token.isEmpty else {
+                call.reject("Sign in required"); return
+            }
+            let path: String
+            let ext: String
+            let recording = call.getString("recordingPath")
+            if let recording {
+                guard recording.range(of: #"^/api/(audio/[1-9][0-9]{0,15}|shared/[A-Za-z0-9_-]{8,256}/audio)$"#, options: .regularExpression) != nil
+                else { call.reject("Invalid recording"); return }
+                path = recording
+                ext = "m4a"
+            } else {
+                guard let key = call.getString("key"), key.range(of: "^[a-zA-Z0-9_-]{8,128}$", options: .regularExpression) != nil,
+                      let suffix = call.getString("ext"), ["mp4","m4a","mp3","pdf"].contains(suffix)
+                else { call.reject("Invalid file"); return }
+                path = "/api/files/" + key
+                ext = suffix
+            }
+            guard let url = URL(string: "https://share-n-learn.netlify.app" + path)
             else { call.reject("Invalid file"); return }
             var request = URLRequest(url: url)
+            request.httpShouldHandleCookies = false
             request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
             let session = URLSession(configuration: .ephemeral, delegate: NoRedirect(), delegateQueue: nil)
             session.downloadTask(with: request) { temp, response, error in
@@ -81,8 +97,19 @@ public class SessionPlugin: CAPPlugin, CAPBridgedPlugin {
                       http.statusCode == 200, http.url == url,
                       let size = try? temp.resourceValues(forKeys: [.fileSizeKey]).fileSize,
                       size > 0, size <= 50 * 1024 * 1024 else { call.reject("File unavailable"); return }
+                var suffix = ext
+                if recording != nil {
+                    // Older uploads may have a generic or default MIME type.
+                    guard let stream = try? FileHandle(forReadingFrom: temp) else { call.reject("Cannot read recording"); return }
+                    let header = stream.readData(ofLength: 12)
+                    stream.closeFile()
+                    if header.dropFirst(4).prefix(4).elementsEqual("ftyp".utf8) { suffix = "m4a" }
+                    else if header.starts(with: "ID3".utf8) || http.mimeType == "audio/mpeg" { suffix = "mp3" }
+                    else if header.starts(with: "RIFF".utf8) { suffix = "wav" }
+                    else if http.mimeType == "audio/aac" { suffix = "aac" }
+                }
                 let copy = TemporaryAttachment(FileManager.default.temporaryDirectory
-                    .appendingPathComponent(UUID().uuidString).appendingPathExtension(ext))
+                    .appendingPathComponent(UUID().uuidString).appendingPathExtension(suffix))
                 do {
                     try FileManager.default.moveItem(at: temp, to: copy.url)
                     try FileManager.default.setAttributes([.protectionKey: FileProtectionType.complete], ofItemAtPath: copy.url.path)
@@ -129,10 +156,10 @@ public class SessionPlugin: CAPPlugin, CAPBridgedPlugin {
         asset.loadValuesAsynchronously(forKeys: ["playable", "tracks"]) {
             DispatchQueue.main.async {
                 guard self.requireLocalApp(call) else { return }
-                guard (["mp3", "m4a"].contains(url.pathExtension) ? (asset.statusOfValue(forKey: "playable", error: nil) == .loaded && asset.statusOfValue(forKey: "tracks", error: nil) == .loaded && asset.isPlayable && !asset.tracks(withMediaType: .audio).isEmpty) : InboxViewController.isPlayableVideo(asset)),
+                guard (["mp3", "m4a", "wav", "aac"].contains(url.pathExtension) ? (asset.statusOfValue(forKey: "playable", error: nil) == .loaded && asset.statusOfValue(forKey: "tracks", error: nil) == .loaded && asset.isPlayable && !asset.tracks(withMediaType: .audio).isEmpty) : InboxViewController.isPlayableVideo(asset)),
                       presenter.presentedViewController == nil,
                       presenter.viewIfLoaded?.window != nil else {
-                    call.reject("Video cannot be played"); return
+                    call.reject("Media cannot be played"); return
                 }
                 do {
                     let audioSession = AVAudioSession.sharedInstance()
