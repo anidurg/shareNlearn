@@ -204,8 +204,8 @@ export function IncomingShareScreen({
   const [chosen, setChosen] = useState<number | null>(null);
   // Derived rather than written back, so the first render already has an answer
   // and a circle joined a moment ago is not overwritten by a stale pick.
-  const circleId = chosen ?? currentCircleId ?? circles[0]?.id ?? null;
-  const circle = circles.find((row) => row.id === circleId) ?? null;
+  const circle = circles.find(row => row.id === (chosen ?? currentCircleId)) ?? circles[0] ?? null;
+  const circleId = circle?.id ?? null;
 
   const [folderId, setFolderId] = useState<number | null>(null);
   // A folder belongs to one circle, so an answer cannot outlive a change of
@@ -225,7 +225,7 @@ export function IncomingShareScreen({
     store.loadCircleCategories(circleId).catch(() => { if (active) setFailedCircle(circleId); });
     store.loadCircleFolders(circleId).catch(() => { if (active) setFolderFailure(circleId); });
     return () => { active = false; };
-  }, [reload, user, circleId, store.loadCircleCategories, store.loadCircleFolders]);
+  }, [reload, user?.id, circleId, store.loadCircleCategories, store.loadCircleFolders]);
 
   const categories =
     (circleId !== null ? store.circleCategories[circleId] : undefined) ??
@@ -390,7 +390,8 @@ export function IncomingShareScreen({
   const [readingSong, setReadingSong] = useState(false);
   const [songError, setSongError] = useState(false);
   // Reuse the selected circle's own data immediately while refreshing it.
-  const haveCategories = circleId !== null && store.circleCategories[circleId] !== undefined;
+  const haveCategories = circleId !== null &&
+    (store.circleCategories[circleId] !== undefined || store.categoriesByCircle.has(circleId));
   const haveFolders = circleId !== null && store.circleFolders[circleId] !== undefined;
   const choices = nativeImport && incoming && plan && "uploadKind" in plan && !refusal && haveCategories
     ? destinations(categories, { file: incoming.file, uploadKind: plan.uploadKind, fileType: plan.fileType })
@@ -539,7 +540,16 @@ export function IncomingShareScreen({
         </>
       )}
 
-      {ready && user && circles.length === 0 && (
+      {ready && user && circles.length === 0 && store.circleStatus === "loading" && (
+        <p role="status" aria-live="polite">Loading your circles…</p>
+      )}
+      {ready && user && store.circleStatus === "error" && (
+        <div role="alert" className="join-actions">
+          <p>{circles.length ? "Could not refresh your circles." : "Could not load your circles."}</p>
+          <button type="button" className="btn" onClick={() => void store.loadCircles()}>Retry</button>
+        </div>
+      )}
+      {ready && user && circles.length === 0 && store.circleStatus === "ready" && (
         <EmptyState glyph="◎" title="Join a circle">
           {nativeImport
             ? "Tap Not now to join a circle. Your file will stay in Shared files inbox."

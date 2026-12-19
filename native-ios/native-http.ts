@@ -19,6 +19,7 @@ const storage = registerPlugin<{
   clear(): Promise<void>;
 }>("NativeSession");
 let session: Session | undefined;
+let accountGeneration = 0;
 let queue: Promise<unknown> = Promise.resolve();
 
 function serialized<T>(operation: () => Promise<T>): Promise<T> {
@@ -64,6 +65,7 @@ async function accept(next: Session): Promise<string> {
 export function signInFromIOS(email: string, password: string): Promise<string> {
   return serialized(async () => {
     if (!email.trim() || !password) throw new Error("Enter your email and password.");
+    ++accountGeneration;
     session = undefined;
     await storage.clear();
     const next = await grant("password", { username: email.trim(), password });
@@ -92,23 +94,42 @@ export function restoreIOSSession(): Promise<boolean> {
   return serialized(async () => Boolean(await freshToken()));
 }
 
-// Allow independent folder and category reads to overlap. Session changes and
-// refresh-token rotation remain serialized, including simultaneous 401s.
+// Use an already-valid session immediately, even while the feed is loading.
+// Only token rotation and account changes must go through the session queue.
+const pendingReads = new WeakMap<Session, Map<string, Promise<Response>>>();
 async function readDestination(path: string, init?: RequestInit): Promise<Response> {
-  const token = await serialized(() => freshToken());
-  if (!token) throw new Error("Sign in required.");
+  const generation = accountGeneration;
+  const owner = session && session.expiresAt > Date.now() + 120000
+    ? session
+    : await serialized(async () => (await freshToken()) ? session : undefined);
+  if (generation !== accountGeneration || !owner || owner !== session) throw new Error("Sign in required.");
+  let pending = pendingReads.get(owner);
+  if (!pending) pendingReads.set(owner, pending = new Map());
+  const existing = pending.get(path);
+  if (!init && existing) return (await existing).clone();
+  const request = fetchDestination(path, owner.accessToken, generation, init);
+  if (!init) pending.set(path, request);
+  try {
+    const result = await request;
+    return init ? result : result.clone();
+  } finally {
+    if (pending.get(path) === request) pending.delete(path);
+  }
+}
+
+async function fetchDestination(path: string, token: string, generation: number, init?: RequestInit) {
   const response = await requestFromIOS(path, token, init);
-  if (session?.accessToken !== token) throw new Error("Session changed. Please retry.");
+  if (generation !== accountGeneration || !session) throw new Error("Session changed. Please retry.");
   if (response.status !== 401) return response;
   return serialized(async () => {
-    if (session?.accessToken !== token) throw new Error("Session changed. Please retry.");
-    const next = await freshToken(true);
+    if (generation !== accountGeneration || !session) throw new Error("Session changed. Please retry.");
+    const next = session.accessToken === token ? await freshToken(true) : session.accessToken;
     return next ? requestFromIOS(path, next, init) : response;
   });
 }
 
 export function authenticatedIOSRequest(path: string, init?: RequestInit): Promise<Response> {
-  if ((init?.method ?? "GET") === "GET" && /^\/api\/circles\/\d+\/(categories|folders)$/.test(path)) {
+  if ((init?.method ?? "GET") === "GET" && /^\/api\/circles(?:\/\d+\/(?:categories|folders))?$/.test(path)) {
     return readDestination(path, init);
   }
   return serialized(async () => {
@@ -124,6 +145,7 @@ export function authenticatedIOSRequest(path: string, init?: RequestInit): Promi
 export function logoutFromIOS(): Promise<boolean> {
   return serialized(async () => {
     const token = session?.accessToken;
+    ++accountGeneration;
     session = undefined;
     await storage.clear();
     // Local logout is complete even when the remote service is unavailable.
