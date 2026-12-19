@@ -349,7 +349,7 @@ export function IncomingShareScreen({
     setAttaching(true);
     void (async () => {
       try {
-        const file = incoming.loadFile ? await incoming.loadFile() : incoming.file;
+        const file = incoming.file;
         const kept =
           plan.uploadKind === "audio"
             ? await uploadFieldAudio(file, { name: file.name })
