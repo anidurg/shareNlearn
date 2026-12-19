@@ -53,3 +53,64 @@ test("recordings pass only a validated production path and current token to the 
    await assert.rejects(api.playRecording(path))
  assert.deepEqual(played,[{recordingPath:'/api/audio/7',token:'example'}])
 })
+
+test("Native sharing saves the original attachment once in the selected folder", async t => {
+  const routing = component('src/share-destinations.ts', {})
+  const alerts = []
+  const previous = globalThis.window
+  globalThis.window = {alert: message => alerts.push(message)}
+  t.after(() => {globalThis.window = previous})
+  for (const [ext,type,kind] of [
+    ['mp3','audio/mpeg','audio'], ['m4a','audio/mp4','audio'],
+    ['mp4','video/mp4','video'], ['pdf','application/pdf','document']
+  ]) {
+    const file = new File(['data'], 'example.'+ext, {type})
+    const field = {id:4, kind:'file', uploadKind:kind, fileTypes:['pdf'], maxBytes:null}
+    const categories = [{id:1,itemType:'song',fields:[]},{id:2,itemType:null,fields:[field]}]
+    const saved = [], completed = [], states = []
+    let index = 0, reads = 0
+    const fake = {
+      ...routing, useEffect(){}, useMemo:f=>f(), useRef:v=>({current:v}),
+      useState(value){
+        const i = index++
+        if (!(i in states)) states[i] = typeof value === 'function' ? value() : value
+        return [states[i], v => states[i] = v]
+      },
+      visibleFolders:f=>f, folderTrail:()=>['Lessons'], folderOptions:f=>f,
+      hasContent:()=>false, isWebAddress:()=>false, categoryFor:()=>null,
+      prefillOf:()=>({title:'Shloka',url:'',note:''}), formatBytes:String,
+      pathText:p=>p.join(' / '), fieldFileTypeOf:()=>ext==='pdf'?'pdf':null,
+      readAudioDuration:async()=>1, uploadSongInParts:async input=>input,
+      uploadFieldVideo:async f=>f, uploadFieldFile:async f=>f, fieldFilesValue:files=>files[0]
+    }
+    const store = {
+      circles:[{id:7,name:'Austin'}], circleCategories:{7:categories},
+      circleFolders:{7:[{id:8,path:['Lessons'],depth:1}]},
+      addSong:s=>saved.push(s), addPost:async p=>saved.push(p)
+    }
+    const {IncomingShareScreen} = component('src/components/IncomingShareScreen.tsx',fake)
+    function render(){
+      index = 0
+      const root = IncomingShareScreen({user:{id:'test'}, ready:true, store, images:[], share:{},
+        files:[{file,name:file.name,loadFile:async()=>{reads++;return file}}],
+        onSaved:id=>completed.push(id)})
+      function nodes(n){return n?.children ? [n,...n.children.flatMap(nodes)] : [n]}
+      return nodes(root)
+    }
+    render().filter(n=>n?.type==='select')[1].props.onChange({target:{value:'8'}})
+    const view = render()
+    assert.equal(reads,0)
+    assert.doesNotMatch(view.filter(n=>typeof n==='string').join(' '),/song|upload/i)
+    assert.ok(!view.some(n=>n?.props?.type==='file'))
+    const button = view.find(n=>n?.children?.includes('Share to Austin'))
+    assert.ok(!button.props.disabled)
+    await Promise.all([button.props.onClick(),button.props.onClick()])
+    assert.equal(reads,1)
+    assert.deepEqual(completed,[7])
+    assert.equal(saved.length,1)
+    assert.equal(saved[0].folderIdsByCircle[7],8)
+    assert.equal(saved[0].songName ?? saved[0].title,'Shloka')
+    assert.equal(saved[0].file ?? saved[0].fieldValues[4],file)
+    assert.match(alerts.pop(),/Austin.*Lessons/)
+  }
+})
