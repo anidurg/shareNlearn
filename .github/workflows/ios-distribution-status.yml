@@ -34,4 +34,20 @@ jobs:
           const versions=await read('apps/'+apps[0].id+'/appStoreVersions?filter[platform]=IOS&limit=10');
           console.log('iOS version count',versions.length);
           for(const {attributes:a} of versions) console.log('iOS version',a.versionString,a.appStoreState);
+          const id=apps[0].id;
+          console.log('App ID',id);
+          const check=async(label,path,format)=>{try{console.log(label,JSON.stringify(format(await read(path))))}catch(e){console.log(label,e.message)}};
+          const present=(o,keys)=>Object.fromEntries(keys.split(' ').map(k=>[k,!!o.attributes[k]]));
+          await check('Build 28','builds?filter[app]='+id+'&filter[version]=28',rows=>rows.map(({attributes:a})=>[a.processingState,a.expired,a.usesNonExemptEncryption,a.buildAudienceType]));
+          await check('App info','apps/'+id+'/appInfos',rows=>rows.map(o=>[o.attributes.appStoreState,!!o.relationships?.primaryCategory?.data]));
+          for(const v of versions.filter(v=>v.attributes.versionString==='1.0')){
+            const p='appStoreVersions/'+v.id+'/';
+            console.log('Release',v.attributes.releaseType,'copyright',!!v.attributes.copyright);
+            await check('Selected build',p+'build',b=>b?.attributes.version??'none');
+            await check('Review details',p+'appStoreReviewDetail',o=>o?present(o,'contactFirstName contactLastName contactPhone contactEmail demoAccountRequired demoAccountName demoAccountPassword notes'):'none');
+            for(const l of await read(p+'appStoreVersionLocalizations')){
+              console.log('Listing',l.attributes.locale,present(l,'description keywords supportUrl'));
+              await check('Screenshots','appStoreVersionLocalizations/'+l.id+'/appScreenshotSets?include=appScreenshots',rows=>rows.map(o=>[o.attributes.screenshotDisplayType,o.relationships.appScreenshots.data.length]));
+            }
+          }
           JS
