@@ -6,12 +6,12 @@ on:
 permissions: {}
 jobs:
   status:
-    if: github.event.head_commit.message == 'Prepare iOS 1.0 draft with eligible Build 28 only'
+    if: github.event.head_commit.message == 'Read App Store version status only'
     environment: ios-testflight
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
-      - name: Prepare and verify draft without submitting
+      - name: Read version states without uploading or submitting
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
@@ -36,27 +36,6 @@ jobs:
           for(const {attributes:a} of versions) console.log('iOS version',a.versionString,a.appStoreState);
           const id=apps[0].id;
           console.log('App ID',id);
-          if(id!=='6841283045') throw Error('Unexpected app');
-          const v=versions.find(o=>o.attributes.versionString==='1.0');
-          if(v?.attributes.appStoreState!=='PREPARE_FOR_SUBMISSION') throw Error('Draft unavailable');
-          const builds=await read('builds?filter[app]='+id+'&filter[version]=28');
-          const b=builds[0], a=b?.attributes;
-          if(builds.length!==1||a.processingState!=='VALID'||a.buildAudienceType!=='APP_STORE_ELIGIBLE'||a.expired) throw Error('Invalid build');
-          const vp='appStoreVersions/'+v.id+'/';
-          const current=await read(vp+'build');
-          if(current && current.id!==b.id) throw Error('Build changed');
-          async function patch(path,data){
-            const r=await fetch('https://api.appstoreconnect.apple.com/v1/'+path,{method:'PATCH',redirect:'error',headers:{Authorization:'Bearer '+jwt,'Content-Type':'application/json'},body:JSON.stringify({data})});
-            if(!r.ok) console.log('Draft update',r.status,(await r.json()).errors?.map(e=>e.code));
-          }
-          if(!current) await patch(vp+'relationships/build',{type:'builds',id:b.id});
-          const loc=(await read(vp+'appStoreVersionLocalizations')).find(l=>l.attributes.locale==='en-US');
-          if(loc&&!loc.attributes.description&&!loc.attributes.keywords) await patch('appStoreVersionLocalizations/'+loc.id,{
-            type:'appStoreVersionLocalizations',id:loc.id,attributes:{
-              description:'Keep recordings, videos and documents together with the people you learn with. Share & Learn organizes your materials into circles and folders so you can return to a lesson, recording or reading later.\n\nShare directly from your iPhone. Open the share sheet in WhatsApp or another app, choose Share & Learn, give your file a name and select a circle and folder. Your file is already attached.\n\nShare MP3 and M4A recordings, MP4 videos and PDF documents in circles that accept them. Sign in to access your circles and their shared materials.',
-              keywords:'study,groups,lessons,recordings,audio,video,pdf,documents,folders,community,education'
-            }
-          });
           const check=async(label,path,format)=>{try{console.log(label,JSON.stringify(format(await read(path))))}catch(e){console.log(label,e.message)}};
           const present=(o,keys)=>Object.fromEntries(keys.split(' ').map(k=>[k,!!o.attributes[k]]));
           await check('Build 28','builds?filter[app]='+id+'&filter[version]=28',rows=>rows.map(({attributes:a})=>[a.processingState,a.expired,a.usesNonExemptEncryption,a.buildAudienceType]));
