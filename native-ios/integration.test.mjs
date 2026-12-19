@@ -115,3 +115,19 @@ test("700 KB WhatsApp M4A uses Songs without an extra upload field", async () =>
     assert.deepEqual(destinations([category],candidate).fields,[category]);
   }
 });
+
+test("WhatsApp audio offers one primary recording path and separate shloka fields", () => {
+  const field = {kind:"file", uploadKind:"audio", audioWays:["upload"], maxBytes:null};
+  const song = {itemType:"song", fields:[field]};
+  const shloka = {itemType:null, name:"Shlokas", fields:[field]};
+  const pdf = {itemType:null, name:"Readings", fields:[{...field,uploadKind:"document",fileTypes:["pdf"]}]};
+  for (const format of ["m4a","mp3"]) {
+    const {file} = localImport({format,id:"local",size:700*1024},{});
+    const options = destinations([song,shloka,pdf],{file,uploadKind:"audio",fileType:null});
+    assert.equal(options.song,song);
+    assert.deepEqual(options.fields,[shloka]);
+  }
+  const options = destinations([song,shloka,pdf],{file:{size:1000},uploadKind:"document",fileType:"pdf"});
+  assert.equal(options.song,undefined);
+  assert.deepEqual(options.fields,[pdf]);
+});

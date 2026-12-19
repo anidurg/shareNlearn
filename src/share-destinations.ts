@@ -27,7 +27,8 @@ export function destinations(categories: CircleCategory[], candidate: Candidate)
   const visible = categories.filter(c => !c.hidden);
   const song = candidate.uploadKind === "audio"
     ? visible.find(c => c.itemType === "song") : undefined;
-  const fields = visible.filter(c => c.fields.some(f => fieldTakesAttachment(f, candidate)));
+  // The built-in song form requires a primary recording or lyrics. A field alone cannot supply that recording.
+  const fields = visible.filter(c => c !== song && c.fields.some(f => fieldTakesAttachment(f, candidate)));
   const overLimit = !fields.length && visible.some(c => c.fields.some(f =>
     fieldTakesAttachment(f, { ...candidate, file: { size: 0 } })));
   return { song, fields, overLimit };

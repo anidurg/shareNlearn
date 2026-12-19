@@ -82,6 +82,7 @@ export function itemCount(total: number) {
  * nothing in it.
  */
 export function ShareItemButton({
+  showDestinations = false,
   store,
   categories,
   subtitle,
@@ -111,6 +112,7 @@ export function ShareItemButton({
    * circle and folder page.
    */
   onSaved?: () => void;
+  showDestinations?: boolean;
 }) {
   const [sharing, setSharing] = useState(false);
   /** The custom content type whose form is open, if a member picked one. */
@@ -145,6 +147,11 @@ export function ShareItemButton({
 
   return (
     <>
+      {showDestinations ? rows.map(row => (
+        <button key={row.key} type="button" className="btn btn-primary" onClick={row.onSelect}>
+          Continue with {row.label}
+        </button>
+      )) : <>
       {/* One action, worded where there is room for the words and shortened on a
           phone, which is how every other primary action in the app is offered. */}
       <button
@@ -160,6 +167,7 @@ export function ShareItemButton({
         + Share
       </button>
 
+      </>}
       {sharing && (
         <ActionSheet
           title="What are you sharing?"

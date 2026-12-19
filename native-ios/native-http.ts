@@ -92,7 +92,25 @@ export function restoreIOSSession(): Promise<boolean> {
   return serialized(async () => Boolean(await freshToken()));
 }
 
+// Allow independent folder and category reads to overlap. Session changes and
+// refresh-token rotation remain serialized, including simultaneous 401s.
+async function readDestination(path: string, init?: RequestInit): Promise<Response> {
+  const token = await serialized(() => freshToken());
+  if (!token) throw new Error("Sign in required.");
+  const response = await requestFromIOS(path, token, init);
+  if (session?.accessToken !== token) throw new Error("Session changed. Please retry.");
+  if (response.status !== 401) return response;
+  return serialized(async () => {
+    if (session?.accessToken !== token) throw new Error("Session changed. Please retry.");
+    const next = await freshToken(true);
+    return next ? requestFromIOS(path, next, init) : response;
+  });
+}
+
 export function authenticatedIOSRequest(path: string, init?: RequestInit): Promise<Response> {
+  if ((init?.method ?? "GET") === "GET" && /^\/api\/circles\/\d+\/(categories|folders)$/.test(path)) {
+    return readDestination(path, init);
+  }
   return serialized(async () => {
     const token = await freshToken();
     if (!token) throw new Error("Sign in required.");

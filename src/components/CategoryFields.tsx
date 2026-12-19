@@ -174,7 +174,14 @@ export function FieldInputs({
   return (
     <div className="category-fields">
       {fields.map((field) => (
-        <FieldInput
+        attachment && isNativeIOS() && field.kind === "file" &&
+        (values[field.id] === fieldFilesValue([attachment.file]) ||
+         (!seeded.current && field === fields.find(row => fieldTakesAttachment(row, attachment) && !values[row.id]))) ? (
+          <div key={field.id} className="field">
+            <strong>{field.label} · Attached</strong>
+            <NativeAttachment file={attachment.file} />
+          </div>
+        ) : <FieldInput
           key={field.id}
           field={field}
           value={values[field.id] ?? ""}

@@ -212,7 +212,7 @@ export function IncomingShareScreen({
   // circle: it would name somewhere the new circle has never heard of.
   useEffect(() => setFolderId(null), [circleId]);
 
-  const [loadedCircle, setLoadedCircle] = useState<number | null>(null);
+  const [folderFailure, setFolderFailure] = useState<number | null>(null);
   const [failedCircle, setFailedCircle] = useState<number | null>(null);
   const [reload, setReload] = useState(0);
   // The circle's own categories and folders, which a share sheet's arrival has
@@ -220,13 +220,10 @@ export function IncomingShareScreen({
   useEffect(() => {
     if (!user || circleId === null) return;
     let active = true;
-    setLoadedCircle(null);
+    setFolderFailure(null);
     setFailedCircle(null);
-    store.loadCircleCategories(circleId).then(
-      () => { if (active) setLoadedCircle(circleId); },
-      () => { if (active) setFailedCircle(circleId); },
-    );
-    store.loadCircleFolders(circleId).catch(() => {});
+    store.loadCircleCategories(circleId).catch(() => { if (active) setFailedCircle(circleId); });
+    store.loadCircleFolders(circleId).catch(() => { if (active) setFolderFailure(circleId); });
     return () => { active = false; };
   }, [reload, user, circleId, store.loadCircleCategories, store.loadCircleFolders]);
 
@@ -392,7 +389,10 @@ export function IncomingShareScreen({
 
   const [readingSong, setReadingSong] = useState(false);
   const [songError, setSongError] = useState(false);
-  const choices = nativeImport && incoming && plan && "uploadKind" in plan && !refusal && loadedCircle === circleId
+  // Reuse the selected circle's own data immediately while refreshing it.
+  const haveCategories = circleId !== null && store.circleCategories[circleId] !== undefined;
+  const haveFolders = circleId !== null && store.circleFolders[circleId] !== undefined;
+  const choices = nativeImport && incoming && plan && "uploadKind" in plan && !refusal && haveCategories
     ? destinations(categories, { file: incoming.file, uploadKind: plan.uploadKind, fileType: plan.fileType })
     : null;
   const offered = nativeImport
@@ -554,7 +554,11 @@ export function IncomingShareScreen({
             <select
               disabled={attaching || readingSong}
               value={String(circle.id)}
-              onChange={(event) => setChosen(Number(event.target.value))}
+              onChange={(event) => {
+                setFolderId(null);
+                setSongError(false);
+                setChosen(Number(event.target.value));
+              }}
             >
               {circles.map((row) => (
                 <option key={row.id} value={String(row.id)}>
@@ -564,6 +568,10 @@ export function IncomingShareScreen({
             </select>
           </label>
 
+          {nativeImport && !haveFolders && <p role="status">
+            {folderFailure === circle.id ? "Could not load folders." : "Loading folders…"}
+            {folderFailure === circle.id && <button className="btn-text" onClick={() => setReload(n => n + 1)}>Retry</button>}
+          </p>}
           {folders.length > 0 && (
             <label className="field">
               <span className="field-label">Whereabouts in it?</span>
@@ -630,7 +638,7 @@ export function IncomingShareScreen({
           {nativeImport && !refusal && !choices && <p role="status">
             {failedCircle === circle.id ? "Could not load categories." : "Checking categories…"}
           </p>}
-          {choices?.song && incoming?.loadFile && <div className="field">
+          {choices?.song && (!attachment || !choices.fields.length) && incoming?.loadFile && <div className="field">
             <button type="button" className="btn btn-primary" disabled={attaching || readingSong}
               onClick={async () => {
                 if (!incoming.loadFile) return;
@@ -644,18 +652,18 @@ export function IncomingShareScreen({
                 } finally {
                   setReadingSong(false);
                 }
-              }}>{readingSong ? "Opening…" : "Add as a song"}</button>
-            <p className="field-hint">Review the recording and title, then tap “Share the song”.{note.trim() && " The optional note won’t be included in a song."}</p>
+              }}>{readingSong ? "Opening…" : "Continue with recording"}</button>
+            <p className="field-hint">Your audio is already attached. A shloka, talk or song can be saved under {choices.song.name}.{note.trim() && " The optional note won’t be included in a song."}</p>
             {songError && <p role="alert">Could not open the recording. Try again from your inbox.</p>}
           </div>}
-          {choices && !choices.song && !choices.fields.length && <p role="status" className="join-footnote">
+          {choices && (attachment || !choices.song) && !choices.fields.length && <p role="status" className="join-footnote">
             {choices.overLimit ? "This file exceeds the size limit for the available upload fields." :
               choices && plan && "uploadKind" in plan && plan.uploadKind === "audio"
-                ? "This circle needs Songs or an Audio field that allows file uploads. A document field cannot accept audio."
+                ? "This circle needs a recording category or an Audio field that accepts uploads."
                 : "This circle has no compatible upload field for this file."}
             {" "}Choose another circle or refresh after updating its categories.
           </p>}
-          {nativeImport && !refusal && !choices?.song && !choices?.fields.length &&
+          {nativeImport && !refusal && (attachment || !choices?.song) && !choices?.fields.length &&
             (choices || failedCircle === circle.id) && <div className="join-actions">
               <button className="btn" onClick={() => setReload(n => n + 1)}>Refresh categories</button>
               <button className="btn-text" onClick={onDismiss}>Back to inbox</button>
@@ -665,13 +673,14 @@ export function IncomingShareScreen({
               <button className="btn btn-primary" disabled={uploadRequested || attaching || readingSong} onClick={() => {
                 setAttachError(null);
                 setUploadRequested(true);
-              }}>{attaching ? "Uploading…" : attachError ? "Retry upload" : "Upload file"}</button>
-              <p className="field-hint">Upload stores a copy for a category field. Save the post to share it with the circle.</p>
+              }}>{attaching ? "Uploading…" : attachError ? "Retry upload" : "Attach to a category"}</button>
+              <p className="field-hint">Upload this file once, then choose a category and review before sharing.</p>
               {attachError && <p role="alert">{attachError}</p>}
             </>}
           </div>}
           {(!nativeImport || (attachment && offered.length > 0)) && <div className="join-actions">
             <ShareItemButton
+              showDestinations={nativeImport}
               store={store}
               categories={offered}
               subtitle={pathText([circle.name, ...target.path])}
