@@ -75,6 +75,8 @@ export interface IncomingShare {
  * skips whatever it was given nothing for.
  */
 export interface SharePrefill {
+  /** Local recording for the built-in song form. Uploaded only on save. */
+  songFile?: File;
   title: string;
   url: string;
   note: string;

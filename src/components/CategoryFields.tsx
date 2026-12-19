@@ -1,3 +1,5 @@
+import { fieldTakesAttachment } from "../share-destinations";
+export { fieldTakesAttachment } from "../share-destinations";
 import {adapter, isNativeIOS} from "../ios";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
@@ -95,23 +97,6 @@ export function initialAnswers(item?: {
  * Exported because two surfaces have to agree about it: the seeding below, and the
  * note on the incoming-share screen that says this circle asks for no such file.
  */
-export function fieldTakesAttachment(
-  field: CategoryField,
-  attachment: IncomingAttachment,
-): boolean {
-  if (field.kind !== "file" || field.hidden) return false;
-  if (field.maxBytes !== null && attachment.file.size > field.maxBytes) return false;
-  if (attachment.uploadKind === "video") return field.uploadKind === "video";
-  if (attachment.uploadKind === "audio") return field.uploadKind === "audio";
-  if (field.uploadKind !== "document") return false;
-  // An empty list is the field saying "any of the three", which is what every
-  // upload field written before the column existed reads as.
-  return (
-    field.fileTypes.length === 0 ||
-    (attachment.fileType !== null && field.fileTypes.includes(attachment.fileType))
-  );
-}
-
 /** Whether any question this category still asks could hold that file. */
 function NativeAttachment({file}: {file: FieldFile}) {
   const [busy, setBusy] = useState(false);

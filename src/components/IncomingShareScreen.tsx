@@ -1,3 +1,4 @@
+import { destinations } from "../share-destinations";
 // src/components/IncomingShareScreen.tsx
 // Where a share from another app lands: the screen the device's own share sheet
 // sends a member to, and the only new screen this feature needed.
@@ -211,13 +212,23 @@ export function IncomingShareScreen({
   // circle: it would name somewhere the new circle has never heard of.
   useEffect(() => setFolderId(null), [circleId]);
 
+  const [loadedCircle, setLoadedCircle] = useState<number | null>(null);
+  const [failedCircle, setFailedCircle] = useState<number | null>(null);
+  const [reload, setReload] = useState(0);
   // The circle's own categories and folders, which a share sheet's arrival has
   // given the store no reason to have read yet.
   useEffect(() => {
     if (!user || circleId === null) return;
-    store.loadCircleCategories(circleId).catch(() => {});
+    let active = true;
+    setLoadedCircle(null);
+    setFailedCircle(null);
+    store.loadCircleCategories(circleId).then(
+      () => { if (active) setLoadedCircle(circleId); },
+      () => { if (active) setFailedCircle(circleId); },
+    );
     store.loadCircleFolders(circleId).catch(() => {});
-  }, [user, circleId, store.loadCircleCategories, store.loadCircleFolders]);
+    return () => { active = false; };
+  }, [reload, user, circleId, store.loadCircleCategories, store.loadCircleFolders]);
 
   const categories =
     (circleId !== null ? store.circleCategories[circleId] : undefined) ??
@@ -379,8 +390,13 @@ export function IncomingShareScreen({
    * was opened, and a content type that would silently drop it is not an answer.
    */
 
+  const [readingSong, setReadingSong] = useState(false);
+  const [songError, setSongError] = useState(false);
+  const choices = nativeImport && incoming && plan && "uploadKind" in plan && !refusal && loadedCircle === circleId
+    ? destinations(categories, { file: incoming.file, uploadKind: plan.uploadKind, fileType: plan.fileType })
+    : null;
   const offered = nativeImport
-    ? categories.filter(category => attachment && categoryTakesAttachment(category, attachment))
+    ? (attachment ? choices?.fields ?? [] : [])
     : images.length > 0
     ? categories.filter((category) => takesPhotos(category.itemType))
     : categories;
@@ -418,12 +434,12 @@ export function IncomingShareScreen({
             setPreviewError(false);
             void incoming.preview?.().catch(() => setPreviewError(true));
           }}>Preview</button>
-          <button className="btn-text" disabled={attaching} onClick={onDismiss}>Not now</button>
+          <button className="btn-text" disabled={attaching || readingSong} onClick={onDismiss}>Not now</button>
         </div>
         {previewError && <p role="alert">Could not preview this file.</p>}
       </>}
       <p className="join-copy">
-        {nativeImport ? "Select a circle and folder. Upload the file, then select a category and save." : arrived
+        {nativeImport ? "Choose a circle and folder, then select how to share your file." : arrived
           ? "Review the details and select a destination."
           : "Enter a link or text to share."}
       </p>
@@ -536,6 +552,7 @@ export function IncomingShareScreen({
           <label className="field">
             <span className="field-label">Circle</span>
             <select
+              disabled={attaching || readingSong}
               value={String(circle.id)}
               onChange={(event) => setChosen(Number(event.target.value))}
             >
@@ -551,6 +568,7 @@ export function IncomingShareScreen({
             <label className="field">
               <span className="field-label">Whereabouts in it?</span>
               <select
+                disabled={attaching || readingSong}
                 value={folderId === null ? "" : String(folderId)}
                 onChange={(event) =>
                   setFolderId(event.target.value === "" ? null : Number(event.target.value))
@@ -609,13 +627,46 @@ export function IncomingShareScreen({
             </div>
           )}
 
-          {nativeImport && !attachment && <div className="field">
+          {nativeImport && !refusal && !choices && <p role="status">
+            {failedCircle === circle.id ? "Could not load categories." : "Checking categories…"}
+          </p>}
+          {choices?.song && incoming?.loadFile && <div className="field">
+            <button type="button" className="btn btn-primary" disabled={attaching || readingSong}
+              onClick={async () => {
+                if (!incoming.loadFile) return;
+                setReadingSong(true);
+                setSongError(false);
+                try {
+                  const songFile = await incoming.loadFile();
+                  onShare("song", circle.id, target, { title: prefill.title, note: "", url: "", songFile });
+                } catch {
+                  setSongError(true);
+                } finally {
+                  setReadingSong(false);
+                }
+              }}>{readingSong ? "Opening…" : "Add as a song"}</button>
+            <p className="field-hint">Review the recording and title, then tap “Share the song”.{note.trim() && " The optional note won’t be included in a song."}</p>
+            {songError && <p role="alert">Could not open the recording. Try again from your inbox.</p>}
+          </div>}
+          {choices && !choices.song && !choices.fields.length && <p role="status" className="join-footnote">
+            {choices.overLimit ? "This file exceeds the size limit for the available upload fields." :
+              choices && plan && "uploadKind" in plan && plan.uploadKind === "audio"
+                ? "This circle needs Songs or an Audio field that allows file uploads. A document field cannot accept audio."
+                : "This circle has no compatible upload field for this file."}
+            {" "}Choose another circle or refresh after updating its categories.
+          </p>}
+          {nativeImport && !refusal && !choices?.song && !choices?.fields.length &&
+            (choices || failedCircle === circle.id) && <div className="join-actions">
+              <button className="btn" onClick={() => setReload(n => n + 1)}>Refresh categories</button>
+              <button className="btn-text" onClick={onDismiss}>Back to inbox</button>
+            </div>}
+          {nativeImport && !attachment && (refusal || !!choices?.fields.length) && <div className="field">
             {refusal ? <p role="alert">{refusal}</p> : <>
-              <button className="btn btn-primary" disabled={uploadRequested || attaching} onClick={() => {
+              <button className="btn btn-primary" disabled={uploadRequested || attaching || readingSong} onClick={() => {
                 setAttachError(null);
                 setUploadRequested(true);
               }}>{attaching ? "Uploading…" : attachError ? "Retry upload" : "Upload file"}</button>
-              <p className="field-hint">Upload stores a copy in Share &amp; Learn. Save the post to share it with the circle.</p>
+              <p className="field-hint">Upload stores a copy for a category field. Save the post to share it with the circle.</p>
               {attachError && <p role="alert">{attachError}</p>}
             </>}
           </div>}
@@ -640,7 +691,7 @@ export function IncomingShareScreen({
             </p>
           )}
 
-          {categories.length === 0 && (
+          {!nativeImport && categories.length === 0 && (
             <p className="join-footnote">
               {circle.name} has no active categories. Ask a circle administrator to enable a category.
             </p>
@@ -650,8 +701,7 @@ export function IncomingShareScreen({
               member may well want to share the words and the link regardless —
               but nothing here would hold the file, so the screen says so rather
               than letting it be dropped silently on save. */}
-          {attachment &&
-            (nativeImport || offered.length > 0) &&
+          {!nativeImport && attachment && offered.length > 0 &&
             !offered.some((category) => categoryTakesAttachment(category, attachment)) && (
               <p className="join-footnote">
                 No category in {circle.name} accepts this file type. The file will be excluded from the post. Choose a compatible circle or ask an administrator to enable uploads for this file type.

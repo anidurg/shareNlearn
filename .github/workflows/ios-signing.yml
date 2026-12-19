@@ -198,3 +198,5 @@ jobs:
           if-no-files-found: error
           retention-days: 3
 
+
+# Verify the native recording handoff and field filters before signing.

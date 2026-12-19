@@ -93,3 +93,25 @@ test("all four details screens use local metadata until the user requests upload
     assert.equal(reads,2);
   }
 });
+
+import { destinations } from "../src/share-destinations.ts";
+test("700 KB WhatsApp M4A uses Songs without an extra upload field", async () => {
+  const clip = localImport({id:"test",format:"m4a",size:700*1024}, {});
+  assert.equal(clip.file.type,"audio/mp4");
+  const audio = {uploadKind:"audio", file:clip.file, fileType:null};
+  const song = {itemType:"song", fields:[]};
+  const field = {kind:"file", uploadKind:"audio", maxBytes:null, audioWays:["upload"]};
+  const custom = {itemType:null, fields:[field]};
+  assert.equal(destinations([song],audio).song, song);
+  assert.deepEqual(destinations([custom,song],audio).fields,[custom]);
+  assert.equal(destinations([{...song,hidden:true}],audio).song,undefined);
+  for (const change of [{hidden:true},{audioWays:["record"]},{uploadKind:"document"},{maxBytes:600*1024}]) {
+    assert.deepEqual(destinations([{fields:[{...field,...change}]}],audio).fields,[]);
+  }
+  for (const uploadKind of ["video","document"]) {
+    const candidate = {...audio,uploadKind,fileType:uploadKind==="document"?"pdf":null};
+    const category = {fields:[{...field,uploadKind,fileTypes:["pdf"]}]};
+    assert.equal(destinations([song],candidate).song,undefined);
+    assert.deepEqual(destinations([category],candidate).fields,[category]);
+  }
+});
