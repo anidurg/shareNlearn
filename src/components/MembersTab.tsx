@@ -44,7 +44,7 @@ export function MembersTab({
   onOpenCircle,
   onChooseCircle,
   onOpenCircles,
-  onInviteFriend,
+  onInviteMembers,
   onNeedsLogin,
 }: {
   store: ShareAndLearn;
@@ -58,7 +58,7 @@ export function MembersTab({
    */
   onChooseCircle: (circleId: number) => void;
   onOpenCircles: () => void;
-  onInviteFriend: () => void;
+  onInviteMembers: (circleId?: number) => void;
   onNeedsLogin: () => void;
 }) {
   const [detail, setDetail] = useState<CircleDetail | null>(null);
@@ -195,8 +195,8 @@ export function MembersTab({
           title="Members"
           subtitle="Everybody in the circles you are in. Pick a circle to see its roles and who is waiting."
           actions={
-            <button className="btn btn-primary" onClick={onInviteFriend}>
-              Invite a friend
+            <button className="btn btn-primary" onClick={() => onInviteMembers()}>
+              Invite members
             </button>
           }
         />
@@ -281,9 +281,11 @@ export function MembersTab({
             <button className="btn btn-ghost" onClick={() => onOpenCircle(currentCircle.id)}>
               Circle page
             </button>
-            <button className="btn btn-primary" onClick={onInviteFriend}>
-              Invite a friend
-            </button>
+            {moderating && detail?.circle.id === currentCircle.id && (
+              <button className="btn btn-primary" onClick={() => onInviteMembers(currentCircle.id)}>
+                Invite members
+              </button>
+            )}
           </>
         }
       />

@@ -443,21 +443,21 @@ function CircleList({
 
     if (canManage) {
       actions.push({
+        key: "invite",
+        glyph: "✉️",
+        label: "Invite members",
+        onSelect: () => {
+          setSheetFor(null);
+          onOpenPanel(circle, "invite");
+        },
+      });
+      actions.push({
         key: "edit",
         glyph: "✏️",
         label: "Edit circle",
         onSelect: () => {
           setSheetFor(null);
           onEditCircle(circle);
-        },
-      });
-      actions.push({
-        key: "invite",
-        glyph: "✉️",
-        label: "Invite people",
-        onSelect: () => {
-          setSheetFor(null);
-          onOpenPanel(circle, "invite");
         },
       });
       // Only for a circle that could be an organisation. A branch is one level
@@ -1448,24 +1448,24 @@ function CircleDetailView({
     const actions: SheetAction[] = [];
     if (canManage) {
       actions.push({
-        key: "edit",
-        glyph: "✏️",
-        label: "Edit circle",
-        onSelect: () => {
-          setSheet(false);
-          onEditCircle(shownCircle);
-        },
-      });
-      actions.push({
         key: "invite",
         glyph: "✉️",
-        label: "Invite people",
+        label: "Invite members",
         onSelect: () => {
           setSheet(false);
           setInviting(true);
           // Somebody may have joined since the page loaded; the tick-list is only
           // useful if it knows about them.
           void store.loadContacts();
+        },
+      });
+      actions.push({
+        key: "edit",
+        glyph: "✏️",
+        label: "Edit circle",
+        onSelect: () => {
+          setSheet(false);
+          onEditCircle(shownCircle);
         },
       });
     }

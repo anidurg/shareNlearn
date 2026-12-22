@@ -31,9 +31,11 @@ const MAX_CONTACTS_AT_ONCE = 10;
 export function InviteModal({
   onClose,
   onCreate,
+  circleName,
   inviterName,
 }: {
   onClose: () => void;
+  circleName?: string;
   onCreate: (input: NewInvite) => Promise<Invite>;
   inviterName: string;
 }) {
@@ -128,8 +130,11 @@ export function InviteModal({
   }
 
   return (
-    <Modal eyebrow="Invitations" title="Invite a member" onClose={onClose} busy={busy}>
+    <Modal eyebrow="Invitations" title="Invite members" onClose={onClose} busy={busy}>
       <form onSubmit={handleSubmit}>
+        <p className="field-hint">{circleName
+          ? `Anyone who accepts this invitation joins Share & Learn and ${circleName}. Send it only to intended members.`
+          : "This invitation is for Share & Learn. It does not grant access to a specific circle."}</p>
         {contacts.map((contact, index) => (
           <fieldset className="field invite-contact" key={index}>
             <legend>

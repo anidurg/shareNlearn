@@ -26,19 +26,13 @@ const TABS: {
  *
  * Profile is not here at all: the header carries it on every screen, so a tab
  * saying the same thing would only have asked twice.
- *
- * The last entry is not a section: it opens the invite flow, and sits apart from
- * the tabs at the end of the row. It steps aside on a phone, where inviting
- * people also lives on Profile.
  */
 export function Nav({
   active,
   onNavigate,
-  onInviteFriend,
 }: {
   active: TabName;
   onNavigate: (tab: TabName) => void;
-  onInviteFriend: () => void;
 }) {
   return (
     <nav className="tab-nav" aria-label="Sections">
@@ -62,13 +56,6 @@ export function Nav({
           <span className="tab-label-short">{tab.short}</span>
         </button>
       ))}
-      <button className="tab-link tab-link-action tab-link-wide" onClick={onInviteFriend}>
-        <span className="tab-glyph" aria-hidden="true">
-          ✉
-        </span>
-        <span className="tab-label">Invite a friend</span>
-        <span className="tab-label-short">Invite</span>
-      </button>
     </nav>
   );
 }

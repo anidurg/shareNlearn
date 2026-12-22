@@ -821,7 +821,6 @@ export default function App() {
         <Nav
           active={route.tab}
           onNavigate={goToTab}
-          onInviteFriend={() => startQuickShare("invite")}
         />
       )}
 
@@ -974,7 +973,7 @@ export default function App() {
             onOpenCircle={(id) => navigate("circles", id)}
             onChooseCircle={selectCircle}
             onOpenCircles={() => navigate("circles")}
-            onInviteFriend={() => startQuickShare("invite")}
+            onInviteMembers={(id) => startQuickShare("invite", id)}
             onNeedsLogin={() => requireLogin()}
           />
         )}
@@ -1303,7 +1302,8 @@ export default function App() {
       {quickShare === "invite" && (
         <InviteModal
           onClose={closeQuickShare}
-          onCreate={store.inviteFriend}
+          circleName={shareCircle === null ? undefined : store.circleById.get(shareCircle)?.name}
+          onCreate={(input) => store.inviteFriend(shareCircle === null ? input : { ...input, circleId: shareCircle })}
           inviterName={memberName ?? "A member"}
         />
       )}
