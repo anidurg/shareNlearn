@@ -510,9 +510,9 @@ function SharedBody({ item, token }: { item: SharedThing; token: string }) {
     case "song":
       return <SharedSong song={item} token={token} />;
     case "recipe":
-      return <SharedRecipe recipe={item} />;
+      return <SharedRecipe token={token} recipe={item} />;
     case "book":
-      return <SharedBook book={item} />;
+      return <SharedBook token={token} book={item} />;
     case "remedy":
       return <SharedRemedy remedy={item} />;
     case "fact":
@@ -522,7 +522,7 @@ function SharedBody({ item, token }: { item: SharedThing; token: string }) {
     case "bookmark":
       return <SharedBookmark bookmark={item} />;
     case "post":
-      return <SharedPost post={item} />;
+      return <SharedPost token={token} post={item} />;
   }
 }
 
@@ -540,7 +540,7 @@ function SharedSong({ song, token }: { song: Public<Song> & { hasAudio: boolean 
         <audio controls preload="none" src={sharedAudioUrl(token)} className="song-detail-audio" />
       )}
       <SharedLyrics song={song} />
-      <FieldAnswers values={song.fieldValues} />
+      <FieldAnswers shareToken={token} values={song.fieldValues} />
       <PhotoGallery photos={song.photos} title={song.songName} />
     </>
   );
@@ -576,7 +576,7 @@ function SharedLyrics({ song }: { song: Public<Song> }) {
   );
 }
 
-function SharedRecipe({ recipe }: { recipe: Public<Recipe> }) {
+function SharedRecipe({ recipe, token }: { token: string; recipe: Public<Recipe> }) {
   const bits = recipeMenuBits(recipe);
   if (recipe.prepMinutes) bits.push(`${recipe.prepMinutes} min`);
 
@@ -601,13 +601,13 @@ function SharedRecipe({ recipe }: { recipe: Public<Recipe> }) {
           <p className="recipe-notes">{recipe.notes}</p>
         </>
       )}
-      <FieldAnswers values={recipe.fieldValues} />
+      <FieldAnswers shareToken={token} values={recipe.fieldValues} />
       <PhotoGallery photos={recipe.photos} title={recipe.title} />
     </>
   );
 }
 
-function SharedBook({ book }: { book: Public<Book> }) {
+function SharedBook({ book, token }: { token: string; book: Public<Book> }) {
   return (
     <>
       <p className="card-meta">
@@ -617,7 +617,7 @@ function SharedBook({ book }: { book: Public<Book> }) {
       <Stars rating={book.rating} />
       {book.review && <p className="book-review">{book.review}</p>}
       <BookQuotes title={book.title} quotes={toArray(book.quotes)} />
-      <FieldAnswers values={book.fieldValues} />
+      <FieldAnswers shareToken={token} values={book.fieldValues} />
       <PhotoGallery photos={book.photos} title={book.title} />
       <div className="card-actions">
         <BuyLink url={book.buyUrl} />
@@ -717,8 +717,9 @@ function SharedBookmark({ bookmark }: { bookmark: Public<Bookmark> }) {
 }
 
 function SharedPost({
-  post,
+  post, token,
 }: {
+  token: string;
   post: Public<Post> & { categoryName: string | null; categoryIcon: string | null };
 }) {
   const written = Array.isArray(post.translations) ? post.translations : [];
@@ -744,7 +745,7 @@ function SharedPost({
           </div>
         );
       })}
-      <FieldAnswers values={post.fieldValues} />
+      <FieldAnswers shareToken={token} values={post.fieldValues} />
       <PhotoGallery photos={post.photos} title={post.title} />
     </>
   );

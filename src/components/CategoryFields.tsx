@@ -792,7 +792,7 @@ function AudioFieldInput({
  * The answers, wherever a post is read. A question nobody answered has no line —
  * a form of twelve fields does not turn every post into a table of blanks.
  */
-export function FieldAnswers({ values }: { values: PostFieldValue[] | undefined }) {
+export function FieldAnswers({ values, shareToken }: { shareToken?: string; values: PostFieldValue[] | undefined }) {
   if (!values || values.length === 0) return null;
   return (
     <dl className="post-fields">
@@ -800,7 +800,7 @@ export function FieldAnswers({ values }: { values: PostFieldValue[] | undefined 
         <div className="post-field" key={row.fieldId}>
           <dt>{row.label}</dt>
           <dd>
-            <FieldAnswer row={row} />
+            <FieldAnswer row={row} shareToken={shareToken} />
           </dd>
         </div>
       ))}
@@ -815,7 +815,7 @@ export function FieldAnswers({ values }: { values: PostFieldValue[] | undefined 
  * thing rather than a description of it — and a link is the address made
  * tappable, which is the whole reason for asking for one.
  */
-function FieldAnswer({ row }: { row: PostFieldValue }) {
+function FieldAnswer({ row, shareToken }: { shareToken?: string; row: PostFieldValue }) {
   const [viewing, setViewing] = useState<{ url: string; name: string; size: number } | null>(
     null,
   );
@@ -881,7 +881,10 @@ function FieldAnswer({ row }: { row: PostFieldValue }) {
             type="button"
             className="field-file-link"
             key={file.key}
-            onClick={() => setViewing(file)}
+            onClick={() => setViewing(shareToken ? {
+              ...file,
+              url: `/api/shared/${encodeURIComponent(shareToken)}/pdf/${encodeURIComponent(file.key)}`,
+            } : file)}
           >
             <span className="field-file-kind">{attachmentKind(file.name)}</span>
             <span className="field-file-name">{file.name}</span>
