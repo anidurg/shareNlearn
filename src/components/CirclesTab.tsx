@@ -21,12 +21,12 @@ import {
   CategoryPage,
   CircleFeedList,
 } from "./CircleCategories";
-import { LocationShare } from "./ShareLink";
+import { LocationShareModal } from "./ShareLink";
 import { FolderGrid, FolderManager, FolderPage, ShareItemButton } from "./CircleFolders";
 import { ActionSheet, type SheetAction } from "./ActionSheet";
 import { InviteShare } from "./InviteModal";
 import { canLeaveCircle, LeaveCircleModal } from "./LeaveCircleModal";
-import { IconButton } from "./Icons";
+import { Icon, IconButton } from "./Icons";
 import {
   EmptyState,
   ErrorLine,
@@ -996,7 +996,8 @@ function CircleList({
           else, so a plain member's sheet is shorter than a keeper's rather than
           being a keeper's with half of it disabled. */}
       {sheetFor && (
-        <ActionSheet
+        <CircleMenu
+          circle={sheetFor}
           title={`${sheetFor.icon} ${sheetFor.name}`}
           subtitle={`${memberLabel(sheetFor.memberCount)} · ${PRIVACY_SHORT[sheetFor.privacy]}`}
           actions={actionsFor(sheetFor)}
@@ -1681,14 +1682,13 @@ function CircleDetailView({
             </p>
             {circle.description && <p className="circle-description">{circle.description}</p>}
           </div>
-          {isMember && !isDefaultCircle && <LocationShare name={shownName} circleId={circle.id} />}
           {/* One ⋯ in the corner rather than a row of administrative buttons. The
               header is the circle itself — its icon, its name, who is in it, which
               door it is, who keeps it and what it is for — and everything a member
               can *do* to it is one tap behind this, in the bottom sheet a phone
               expects and in the same corner a circle card keeps it. Drawn only
               when the sheet would have rows on it. */}
-          {sheetActions.length > 0 && (
+          {(sheetActions.length > 0 || canShareCircle(circle)) && (
             <IconButton
               icon="more"
               label={`More actions for ${circle.name}`}
@@ -2175,7 +2175,8 @@ function CircleDetailView({
           has already worked out which rows this member gets, and the two
           destructive ones close the sheet and open their own question. */}
       {sheet && (
-        <ActionSheet
+        <CircleMenu
+          circle={circle}
           title={`${circle.icon} ${circle.name}`}
           subtitle={`${memberLabel(circle.memberCount)} · ${PRIVACY_SHORT[circle.privacy]}`}
           actions={sheetActions}
@@ -2292,4 +2293,31 @@ function CircleInviteLink({ circle, store }: { circle: Circle; store: ShareAndLe
       )}
     </div>
   );
+}
+
+function canShareCircle(circle: Circle) {
+  return Boolean(circle.role) && !circle.isDefault;
+}
+
+function CircleMenu({ circle, title, subtitle, actions, onClose }: {
+  circle: Circle;
+  title: string;
+  subtitle: string;
+  actions: SheetAction[];
+  onClose: () => void;
+}) {
+  const [sharing, setSharing] = useState(false);
+  const eligible = canShareCircle(circle);
+  if (sharing && eligible) {
+    const name = circle.parentName ? branchLabel(circle.parentName, circle.name) : circle.name;
+    return <LocationShareModal name={name} circleId={circle.id} onClose={onClose} />;
+  }
+  const share: SheetAction = {
+    key: "share",
+    label: "Share circle",
+    glyph: <Icon name="share" className="folder-forward" />,
+    onSelect: () => setSharing(true),
+  };
+  return <ActionSheet title={title} subtitle={subtitle}
+    actions={eligible ? [share, ...actions] : actions} onClose={onClose} />;
 }
