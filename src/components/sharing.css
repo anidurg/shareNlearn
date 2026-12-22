@@ -1,0 +1,59 @@
+.sheet-actions.add-options, .send-options .send-grid {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: .625rem;
+  padding: .625rem 0;
+}
+.add-options .sheet-action, .send-grid > :is(a,button) {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+  padding: .7rem;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  font: inherit;
+  font-size: .93rem;
+  font-weight: 650;
+  text-decoration: none;
+  cursor: pointer;
+  min-height: 56px;
+  height: 100%;
+  overflow-wrap: anywhere;
+}
+.add-options .sheet-action-label { min-width: 0; }
+.add-options .sheet-action:is(:hover,:focus-visible), .send-grid > :is(a,button):is(:hover,:focus-visible) {
+  background: var(--surface-tint);
+  border-color: var(--primary);
+}
+.send-grid span {
+  width: 32px; height: 32px; border-radius: 50%;
+  display: grid; place-items: center; flex: none;
+  color: var(--primary); background: var(--surface-tint); font-size: 1.2rem;
+}
+.send-grid span.send-wa { background: #087b50; color: white; }
+.send-grid svg, .location-share svg { width: 20px; height: 20px; }
+.send-options input[readonly] {
+  width: 100%; min-width: 0; box-sizing: border-box;
+  border-radius: 12px; background: var(--surface-soft);
+  padding: .7rem; border: 1px solid var(--line);
+  color: var(--text-soft); margin: .5rem 0; font-size: 1rem;
+}
+.send-options [role=status] { color: var(--primary-deep); }
+.folder-with-share { position: relative; min-width: 0; }
+.folder-tools { display: flex; gap: 1px; position: absolute; right: .25rem; top: .45rem; }
+.folder-tools > .icon-button {
+  flex: none; 
+  color: var(--primary); background: var(--surface-tint);
+  width: 44px; height: 44px; border-radius: 50%;
+}
+.folder-with-share > .category-tile .category-tile-icon { min-height: 40px; margin-left: -.42rem; font-size: 1.6rem; }
+.folder-with-share .category-tile-name { overflow-wrap: anywhere; max-width: 100%; }
+button.location-share { min-height: 44px; flex-shrink: 0; color: var(--primary-deep); }
+@media(max-width: 400px) {
+  .send-grid > :is(a,button), .add-options .sheet-action { flex-direction: column; justify-content: center; text-align: center; gap: .3rem; }
+}
+.folder-tools > .icon-button + .icon-button { background: transparent; color: var(--text-soft); }
+.folder-tools .icon-button:hover { background: var(--primary-soft); color: var(--primary-deep); }

@@ -60,11 +60,7 @@ const PATHS: Record<IconName, { d: string; fill?: boolean }[]> = {
   // same shape the folder grid uses.
   folder: [{ d: "M4 7a1 1 0 0 1 1-1h4l2 2h8a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7Z" }],
   "bookmark-filled": [{ d: "M7 4h10a1 1 0 0 1 1 1v15l-6-4-6 4V5a1 1 0 0 1 1-1Z", fill: true }],
-  share: [
-    { d: "M12 4v11" },
-    { d: "M8.5 7.5 12 4l3.5 3.5" },
-    { d: "M6 13v5a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2v-5" },
-  ],
+  share: [{ d: "M21.6 10.4 13 2.9v4.3C6.3 7.8 2.8 12 2 20.8c2.9-4.5 6.2-6.5 11-6.5v4.4z", fill: true }],
   check: [{ d: "M5 12.5 10 17.5 19 7" }],
   close: [{ d: "M6 6l12 12M18 6 6 18" }],
   plus: [{ d: "M12 5v14M5 12h14" }],

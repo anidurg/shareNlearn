@@ -21,6 +21,7 @@ import {
   CategoryPage,
   CircleFeedList,
 } from "./CircleCategories";
+import { LocationShare } from "./ShareLink";
 import { FolderGrid, FolderManager, FolderPage, ShareItemButton } from "./CircleFolders";
 import { ActionSheet, type SheetAction } from "./ActionSheet";
 import { InviteShare } from "./InviteModal";
@@ -1176,9 +1177,10 @@ function CircleDetailView({
    * goes and content types are what it is, and the manager for one is never the
    * manager for the other.
    */
+  const [folderAction, setFolderAction] = useState<number>();
   const [folderAdmin, setFolderAdmin] = useState(false);
   /** Which folder the manager's add panel opens under, and whether it opens at all. */
-  const [addingFolder, setAddingFolder] = useState(false);
+  const [addingFolder, setAddingFolder] = useState(0);
   /** True while the Admin tools drawer is open. Closed on arrival, always. */
   const [admin, setAdmin] = useState(false);
   /** True while the leave dialog is open for this circle. */
@@ -1679,6 +1681,7 @@ function CircleDetailView({
             </p>
             {circle.description && <p className="circle-description">{circle.description}</p>}
           </div>
+          {isMember && !isDefaultCircle && <LocationShare name={shownName} circleId={circle.id} />}
           {/* One ⋯ in the corner rather than a row of administrative buttons. The
               header is the circle itself — its icon, its name, who is in it, which
               door it is, who keeps it and what it is for — and everything a member
@@ -2016,17 +2019,24 @@ function CircleDetailView({
       {isMember && !isDefaultCircle && (canManage || topFolders.length > 0) && (
         <>
           <FolderGrid
+            circleId={circle.id}
             folders={folders}
             canManage={canManage}
             onOpen={(id) => onOpenFolder(circle.id, id)}
+            onFolderActions={folderAdmin ? undefined : (id) => {
+              setAddingFolder(0);
+              setFolderAction(id);
+              setFolderAdmin(true);
+            }}
             onManage={() => {
-              setAddingFolder(false);
+              setFolderAction(undefined);
+              setAddingFolder(0);
               setFolderAdmin((open) => !open);
             }}
             onAdd={
               canManage
                 ? () => {
-                    setAddingFolder(true);
+                    setAddingFolder(n => n + 1);
                     setFolderAdmin(true);
                   }
                 : undefined
@@ -2038,9 +2048,11 @@ function CircleDetailView({
               circleId={circle.id}
               circleName={shownName}
               folders={folders}
+              actionFolder={folderAction}
               startAdding={addingFolder}
               onClose={() => {
-                setAddingFolder(false);
+                setFolderAction(undefined);
+                setAddingFolder(0);
                 setFolderAdmin(false);
               }}
             />
@@ -2066,6 +2078,7 @@ function CircleDetailView({
                 categories={categories}
                 subtitle={shownName}
                 folder={intoCircle}
+                onNewFolder={canManage ? () => { setFolderAction(undefined); setAddingFolder(n => n + 1); setFolderAdmin(true); } : undefined}
                 onPick={(flow) => onShareIntoFolder(flow, circle.id, intoCircle)}
               />
             </div>

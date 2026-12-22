@@ -13,6 +13,8 @@
 // Everything here is derived from `src/folders.ts`, which is the same tree walk a
 // subcategory uses over a different table — a folder hangs off a circle and a
 // subcategory off a category, and the two are deliberately unrelated.
+import { IconButton } from "./Icons";
+import { LocationShare } from "./ShareLink";
 import { useEffect, useMemo, useState } from "react";
 import type { Circle, CircleCategory, Folder } from "../api";
 import { isCustom, shareFlows, sortedCategories, type ShareFlow } from "../categories";
@@ -65,28 +67,14 @@ export function itemCount(total: number) {
   return `${total} ${total === 1 ? "item" : "items"}`;
 }
 
-/**
- * "+ Share an item", and the chooser behind it: one full-width row per content
- * type the circle has switched on, asked as a sheet rather than as a dropdown
- * because a list a thumb can hit is the whole point of it.
- *
- * It is one component rather than two because the question is the same wherever
- * it is asked — on a folder's page, where the folder is already known, and on the
- * circle's own page, where there is no folder and the share simply goes to the
- * circle. `folder` is that difference and the only one: it travels with a custom
- * content type's form here, and back through `onPick` for a built-in one, so
- * neither form asks a member where they are standing.
- *
- * A content type the circle has hidden is not offered, and a circle that has
- * switched every one of them off gets no button at all rather than a chooser with
- * nothing in it.
- */
+/** Show enabled categories in a grid and keep the destination for every form. */
 export function ShareItemButton({
   store,
   categories,
   subtitle,
   folder,
   prefill,
+  onNewFolder,
   onPick,
   onSaved,
 }: {
@@ -102,6 +90,7 @@ export function ShareItemButton({
    * form the member picks, this component having no opinion about what is in it.
    */
   prefill?: SharePrefill;
+  onNewFolder?: () => void;
   /** A built-in content type was picked, so the shell's own form opens. */
   onPick: (flow: ShareFlow) => void;
   /**
@@ -141,28 +130,31 @@ export function ShareItemButton({
       },
     }));
 
+  if (onNewFolder) rows.push({
+    key: "new-folder", glyph: "📁", label: "New folder",
+    onSelect: () => { setSharing(false); onNewFolder(); },
+  });
   if (rows.length === 0) return null;
 
   return (
     <>
-      {/* One action, worded where there is room for the words and shortened on a
-          phone, which is how every other primary action in the app is offered. */}
       <button
         className="btn btn-primary tab-header-wide-action"
         onClick={() => setSharing(true)}
       >
-        + Share an item
+        ＋ Add
       </button>
       <button
         className="chip-button chip-strong section-head-narrow-action"
         onClick={() => setSharing(true)}
       >
-        + Share
+        ＋ Add
       </button>
 
       {sharing && (
         <ActionSheet
-          title="What are you sharing?"
+          title="What would you like to add?"
+          layout="grid"
           subtitle={subtitle}
           actions={rows}
           onClose={() => setSharing(false)}
@@ -199,16 +191,20 @@ export function ShareItemButton({
  * The server has already taken them out of a plain member's copy.
  */
 export function FolderGrid({
+  circleId,
   folders,
   canManage,
   onOpen,
   onManage,
+  onFolderActions,
   onAdd,
 }: {
+  circleId: number;
   folders: Folder[];
   canManage: boolean;
   onOpen: (folderId: number) => void;
   onManage?: () => void;
+  onFolderActions?: (id: number) => void;
   /** Straight into the add panel, which is what an empty circle needs. */
   onAdd?: () => void;
 }) {
@@ -252,7 +248,7 @@ export function FolderGrid({
       ) : (
         <ul className="category-grid">
           {top.map((folder) => (
-            <li key={folder.id}>
+            <li key={folder.id} className="folder-with-share">
               <button className="category-tile" onClick={() => onOpen(folder.id)}>
                 <span className="category-tile-icon" aria-hidden="true">
                   📁
@@ -264,6 +260,11 @@ export function FolderGrid({
                     ` · ${folder.childCount} ${folder.childCount === 1 ? "subfolder" : "subfolders"}`}
                 </span>
               </button>
+              <div className="folder-tools">
+                <LocationShare circleId={circleId} folderId={folder.id} name={folder.name} compact />
+                {canManage && onFolderActions && <IconButton icon="more" label={`Manage ${folder.name}`}
+                  onClick={() => onFolderActions(folder.id)} />}
+              </div>
             </li>
           ))}
         </ul>
@@ -322,6 +323,7 @@ export function FolderPage({
   onOpenEntry: (entry: FeedEntry) => void;
 }) {
   const [error, setError] = useState<string | null>(null);
+  const [newFolder, setNewFolder] = useState(0);
   const [managing, setManaging] = useState(false);
   const [viewAll, setViewAll] = useState(false);
   const [query, setQuery] = useState("");
@@ -339,6 +341,8 @@ export function FolderPage({
    */
   useEffect(() => {
     setViewAll(false);
+    setManaging(false);
+    setNewFolder(0);
     setQuery("");
     setSort("newest");
     setKind(null);
@@ -471,6 +475,7 @@ export function FolderPage({
             {here.hidden && <span className="tag">Hidden</span>}
           </p>
         </div>
+        {canContribute && !here.hidden && <LocationShare circleId={circle.id} folderId={here.id} name={here.name} />}
       </header>
 
       <ErrorLine message={error} />
@@ -516,13 +521,13 @@ export function FolderPage({
               <div className="section-head-actions">
                 <button
                   className="btn-text tab-header-wide-action"
-                  onClick={() => setManaging((open) => !open)}
+                  onClick={() => { setNewFolder(0); setManaging(open => !open); }}
                 >
                   {managing ? "Done" : "Manage folders"}
                 </button>
                 <button
                   className="btn-text section-head-narrow-action"
-                  onClick={() => setManaging((open) => !open)}
+                  onClick={() => { setNewFolder(0); setManaging(open => !open); }}
                 >
                   {managing ? "Done" : "Manage"}
                 </button>
@@ -565,6 +570,7 @@ export function FolderPage({
           circleId={circle.id}
           circleName={circle.name}
           folders={folders}
+          startAdding={newFolder}
           startUnder={folderId}
           onClose={() => setManaging(false)}
         />
@@ -595,6 +601,7 @@ export function FolderPage({
                 categories={categories}
                 subtitle={pathText([circle.name, ...shareTarget.path])}
                 folder={shareTarget}
+                onNewFolder={canManage ? () => { setNewFolder(n => n + 1); setManaging(true); } : undefined}
                 onPick={(flow) => onShareInto(flow, shareTarget)}
               />
             )}
@@ -723,7 +730,8 @@ export function FolderManager({
   circleName,
   folders,
   startUnder = null,
-  startAdding = false,
+  startAdding = 0,
+  actionFolder,
   onClose,
 }: {
   store: ShareAndLearn;
@@ -733,11 +741,12 @@ export function FolderManager({
   /** Which folder the add panel opens under, for a manager opened from inside one. */
   startUnder?: number | null;
   /**
-   * True when the manager was opened by somebody asking to add a folder rather
+   * Incremented when somebody asks to add a folder rather
    * than to read the tree — "+ Add folder" on a circle with none, which should
    * land on the field itself rather than on a second button saying the same.
    */
-  startAdding?: boolean;
+  startAdding?: number;
+  actionFolder?: number;
   onClose: () => void;
 }) {
   const [busy, setBusy] = useState<string | null>(null);
@@ -752,7 +761,13 @@ export function FolderManager({
   const [moveUnder, setMoveUnder] = useState<string>("");
   const [removing, setRemoving] = useState<number | null>(null);
   const [addUnder, setAddUnder] = useState<number | null>(startUnder);
-  const [adding, setAdding] = useState(startAdding);
+  const [adding, setAdding] = useState(startAdding > 0);
+  useEffect(() => {
+    if (startAdding) {
+      setAddUnder(startUnder);
+      setAdding(true);
+    }
+  }, [startAdding, startUnder]);
   const [newName, setNewName] = useState("");
   const [similar, setSimilar] = useState<{ id: number; name: string; path?: string[] } | null>(
     null,
@@ -919,6 +934,7 @@ export function FolderManager({
             return (
               <ManageRow
                 key={folder.id}
+                openActions={actionFolder === folder.id}
                 name={folder.name}
                 depth={folder.depth}
                 tag={folder.hidden ? <span className="tag">Hidden</span> : undefined}

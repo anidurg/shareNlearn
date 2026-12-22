@@ -36,11 +36,13 @@ export interface SheetAction {
  */
 export function ActionSheet({
   title,
+  layout = "list",
   subtitle,
   actions,
   onClose,
 }: {
   title: string;
+  layout?: "list" | "grid";
   subtitle?: string;
   actions: SheetAction[];
   onClose: () => void;
@@ -81,7 +83,7 @@ export function ActionSheet({
           <p className="sheet-title">{title}</p>
           {subtitle && <p className="sheet-subtitle">{subtitle}</p>}
         </header>
-        <ul className="sheet-actions">
+        <ul className={layout === "grid" ? "sheet-actions add-options" : "sheet-actions"}>
           {actions.map((action) => (
             <li key={action.key}>
               <button

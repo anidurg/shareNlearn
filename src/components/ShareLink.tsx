@@ -20,8 +20,9 @@ import {
   createItemShare,
   type ItemType,
 } from "../api";
-import { sharedItemLink } from "../router";
-import { Icon } from "./Icons";
+import "./sharing.css";
+import { itemLink, sharedItemLink } from "../router";
+import { Icon, IconButton } from "./Icons";
 import { ErrorLine, Modal } from "./shared";
 
 /**
@@ -89,7 +90,7 @@ export function ShareLinkButton({
 }
 
 /**
- * The sheet itself: one link and the four ways of passing it on.
+ * The share sheet uses one link for every channel.
  *
  * The link is minted as the sheet opens rather than when a button on it is
  * pressed, because every one of those buttons needs the address in hand — the
@@ -116,7 +117,7 @@ export function ShareLinkModal({
 }) {
   const [token, setToken] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
+
 
   useEffect(() => {
     let live = true;
@@ -134,79 +135,76 @@ export function ShareLinkModal({
 
   const word = kindWord ?? KIND_WORDS[itemType];
   const url = token === null ? "" : sharedItemLink(token);
-  const message = [blurb, `Have a look: ${url}`].join("\n\n");
+  return (
+    <Modal eyebrow="Share & Learn" title={`Share this ${word}`} onClose={onClose}>
+      <p className="share-item-name">{name}</p>
+      <p className="field-hint">
+        Anyone with this link can read this item, unless the circle is invite only.
+        For invite-only circles, recipients must be members to read it.
+      </p>
+      <ErrorLine message={error} />
+      {token === null && !error && <p role="status">Making the link…</p>}
+      {token && <ShareOptions name={name} blurb={blurb} url={url} />}
+    </Modal>
+  );
+}
 
+/** These are navigation links. Only individual items use a share token. */
+export function LocationShare({ circleId, folderId, name, compact }: {
+  circleId: number; folderId?: number; name: string; compact?: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const kind = folderId === undefined ? "circle" : "folder";
+  const label = `Share ${kind} ${name}`;
+  const url = itemLink("circles", folderId === undefined ? circleId : `${circleId}/folders/${folderId}`);
+  return <>
+    {compact ? <IconButton icon="share" label={label} onClick={() => setOpen(true)} /> :
+      <button type="button" className="chip-button location-share" aria-label={label} onClick={() => setOpen(true)}>
+        <Icon name="share" /> Share
+      </button>}
+    {open && <Modal eyebrow="Share & Learn" title={`Share ${kind}`} onClose={() => setOpen(false)}>
+      <p className="share-item-name">{name}</p>
+      <p className="field-hint">This link keeps existing access rules. Recipients may need to sign in or join the circle.</p>
+      <ShareOptions name={name} blurb={`${name} · Share & Learn`} url={url} />
+    </Modal>}
+  </>;
+}
+
+function ShareOptions({ name, blurb, url }: {name: string; blurb: string; url: string}) {
+  const [status, setStatus] = useState("");
+  const message = encodeURIComponent(blurb + "\n\n" + url);
   async function copy() {
     try {
       await navigator.clipboard.writeText(url);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      setStatus("Link copied");
     } catch {
-      setCopied(false);
+      setStatus("Select and copy the link below.");
     }
   }
-
-  /* The native sheet where the device has one — which on a phone is the whole
-     point, since that is where WhatsApp and Messages actually live — and the
-     clipboard where it does not. A dismissed sheet is not a failure and says
-     nothing. */
-  async function nativeShare() {
-    if (!navigator.share) {
-      copy();
-      return;
-    }
+  async function more() {
     try {
-      await navigator.share({ title: name, text: message, url });
-    } catch {
-      // The share sheet was dismissed — nothing to report.
+      await navigator.share({ title: name, text: blurb, url });
+    } catch (error) {
+      if (!(error instanceof Error && error.name === "AbortError")) setStatus("Couldn’t open sharing. Try Copy link.");
     }
   }
-
-  return (
-    <Modal eyebrow="Pass it on" title={`Share this ${word}`} onClose={onClose}>
-      <p className="share-item-name">{name}</p>
-      <p className="field-hint">
-        This link opens this one {word} and nothing else in the circle, and offers the circle
-        itself underneath it. Whoever you send it to reads it straight away with no account
-        needed — unless the circle is invite only, where they are told what you sent and asked
-        for an invitation before they can read it.
-      </p>
-      <ErrorLine message={error} />
-      {token === null && error === null && <p className="muted">Making the link…</p>}
-      {token !== null && (
-        <div className="invite-share">
-          <p className="invite-link" title={url}>
-            {url}
-          </p>
-          <div className="invite-share-actions">
-            <button className="chip-button chip-strong" onClick={nativeShare}>
-              Share
-            </button>
-            <button className="chip-button" onClick={copy}>
-              {copied ? "✓ Copied" : "Copy link"}
-            </button>
-            <a
-              className="chip-button"
-              href={`https://wa.me/?text=${encodeURIComponent(message)}`}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              WhatsApp
-            </a>
-            <a
-              className="chip-button"
-              href={`mailto:?subject=${encodeURIComponent(name)}&body=${encodeURIComponent(
-                message,
-              )}`}
-            >
-              Email
-            </a>
-            <a className="chip-button" href={`sms:?&body=${encodeURIComponent(message)}`}>
-              Messages
-            </a>
-          </div>
-        </div>
-      )}
-    </Modal>
-  );
+  return <div className="send-options">
+    <div className="send-grid">
+      <a href={`https://wa.me/?text=${message}`} target="_blank" rel="noopener noreferrer">
+        <span className="send-wa"><Icon name="share" /></span>WhatsApp
+      </a>
+      <button type="button" onClick={copy}>
+        <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 5V4a1 1 0 0 0-1-1H5a2 2 0 0 0-2 2v10a1 1 0 0 0 1 1h1"/></svg></span>Copy link
+      </button>
+      <a href={`mailto:?subject=${encodeURIComponent(name)}&body=${message}`}>
+        <span aria-hidden="true">✉</span>Email
+      </a>
+      <a href={`sms:?&body=${message}`}><span aria-hidden="true">💬</span>Messages</a>
+      {typeof navigator.share === "function" &&
+        <button type="button" onClick={more}><span><Icon name="more" /></span>More</button>}
+    </div>
+    <div role="status">{status}</div>
+    <input aria-label="Share link" readOnly value={url} onFocus={e => e.currentTarget.select()} />
+    <a href={url} target="_blank" rel="noopener noreferrer">Open link in new tab ↗</a>
+  </div>;
 }
