@@ -48,7 +48,6 @@ export function ManageRow({
   depth = 0,
   lead,
   sheetSubtitle,
-  openActions = false,
   actions,
   busy = false,
   editing,
@@ -66,13 +65,12 @@ export function ManageRow({
   /** The twist on a tree row, or the spacer that keeps a leaf's name in line. */
   lead?: ReactNode;
   sheetSubtitle?: string;
-  openActions?: boolean;
   actions: SheetAction[];
   busy?: boolean;
   /** A panel shown in place of the name and the ⋯ — a rename, a move, a merge. */
   editing?: ReactNode;
 }) {
-  const [sheet, setSheet] = useState(openActions);
+  const [sheet, setSheet] = useState(false);
   // The indent is applied inline because how deep something sits is a fact about
   // the thing rather than a style, and it is capped so a tenth-generation
   // grandchild is still readable on a 360px phone.

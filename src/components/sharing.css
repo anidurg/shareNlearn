@@ -45,8 +45,8 @@
 .folder-with-share { position: relative; min-width: 0; }
 .folder-tools { display: flex; gap: 1px; position: absolute; right: .25rem; top: .45rem; }
 .folder-tools > .icon-button {
-  flex: none; 
-  color: var(--primary); background: var(--surface-tint);
+  flex: none;
+  color: var(--text-soft); background: var(--surface);
   width: 44px; height: 44px; border-radius: 50%;
 }
 .folder-with-share > .category-tile .category-tile-icon { min-height: 40px; margin-left: -.42rem; font-size: 1.6rem; }
@@ -55,5 +55,5 @@ button.location-share { min-height: 44px; flex-shrink: 0; color: var(--primary-d
 @media(max-width: 400px) {
   .send-grid > :is(a,button), .add-options .sheet-action { flex-direction: column; justify-content: center; text-align: center; gap: .3rem; }
 }
-.folder-tools > .icon-button + .icon-button { background: transparent; color: var(--text-soft); }
+.sheet-action-glyph .folder-forward { display: block; width: 1.5rem; height: 1.5rem; color: var(--primary); }
 .folder-tools .icon-button:hover { background: var(--primary-soft); color: var(--primary-deep); }

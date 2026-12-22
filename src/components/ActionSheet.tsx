@@ -21,8 +21,8 @@ export interface SheetAction {
   /** Stable key, and what a caller matches on when it handles the tap. */
   key: string;
   label: string;
-  /** The glyph in front of the label. An emoji, so no icon has to be drawn for it. */
-  glyph?: string;
+  /** The glyph in front of the label. An emoji or an icon. */
+  glyph?: ReactNode;
   /** A word or a count set at the end of the row — "3" on Admin tools. */
   note?: ReactNode;
   /** `danger` is the red row: leaving a circle, closing one. */

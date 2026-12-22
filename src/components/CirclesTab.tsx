@@ -2023,11 +2023,7 @@ function CircleDetailView({
             folders={folders}
             canManage={canManage}
             onOpen={(id) => onOpenFolder(circle.id, id)}
-            onFolderActions={folderAdmin ? undefined : (id) => {
-              setAddingFolder(0);
-              setFolderAction(id);
-              setFolderAdmin(true);
-            }}
+            onFolderActions={setFolderAction}
             onManage={() => {
               setFolderAction(undefined);
               setAddingFolder(0);
@@ -2042,13 +2038,17 @@ function CircleDetailView({
                 : undefined
             }
           />
-          {canManage && folderAdmin && (
+          {canManage && (folderAdmin || folderAction !== undefined) && (
             <FolderManager
               store={store}
               circleId={circle.id}
               circleName={shownName}
               folders={folders}
               actionFolder={folderAction}
+              onActionEnd={(manage) => {
+                setFolderAction(undefined);
+                if (manage) setFolderAdmin(true);
+              }}
               startAdding={addingFolder}
               onClose={() => {
                 setFolderAction(undefined);

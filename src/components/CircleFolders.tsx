@@ -13,8 +13,8 @@
 // Everything here is derived from `src/folders.ts`, which is the same tree walk a
 // subcategory uses over a different table — a folder hangs off a circle and a
 // subcategory off a category, and the two are deliberately unrelated.
-import { IconButton } from "./Icons";
-import { LocationShare } from "./ShareLink";
+import { Icon, IconButton } from "./Icons";
+import { LocationShare, LocationShareModal } from "./ShareLink";
 import { useEffect, useMemo, useState } from "react";
 import type { Circle, CircleCategory, Folder } from "../api";
 import { isCustom, shareFlows, sortedCategories, type ShareFlow } from "../categories";
@@ -190,6 +190,22 @@ export function ShareItemButton({
  * **Manage folders** is where a keeper reads the hidden ones and shows them again.
  * The server has already taken them out of a plain member's copy.
  */
+function FolderMenu({ circleId, folder, actions = [], onClose }: {
+  circleId: number;
+  folder: Folder;
+  actions?: SheetAction[];
+  onClose: () => void;
+}) {
+  const [sharing, setSharing] = useState(false);
+  if (sharing) return <LocationShareModal circleId={circleId} folderId={folder.id}
+    name={folder.name} onClose={onClose} />;
+  return <ActionSheet title={folder.name} onClose={onClose} actions={[
+    { key: "share", label: "Share folder", glyph: <Icon name="share" className="folder-forward" />,
+      onSelect: () => setSharing(true) },
+    ...actions,
+  ]} />;
+}
+
 export function FolderGrid({
   circleId,
   folders,
@@ -209,6 +225,8 @@ export function FolderGrid({
   onAdd?: () => void;
 }) {
   const top = childFolders(visibleFolders(folders), null);
+  const [menuId, setMenuId] = useState<number>();
+  const menu = top.find(folder => folder.id === menuId);
 
   return (
     <section className="circle-section">
@@ -261,14 +279,14 @@ export function FolderGrid({
                 </span>
               </button>
               <div className="folder-tools">
-                <LocationShare circleId={circleId} folderId={folder.id} name={folder.name} compact />
-                {canManage && onFolderActions && <IconButton icon="more" label={`Manage ${folder.name}`}
-                  onClick={() => onFolderActions(folder.id)} />}
+                <IconButton icon="more" label={`More actions for ${folder.name}`}
+                  onClick={() => canManage && onFolderActions ? onFolderActions(folder.id) : setMenuId(folder.id)} />
               </div>
             </li>
           ))}
         </ul>
       )}
+      {menu && <FolderMenu circleId={circleId} folder={menu} onClose={() => setMenuId(undefined)} />}
     </section>
   );
 }
@@ -732,6 +750,7 @@ export function FolderManager({
   startUnder = null,
   startAdding = 0,
   actionFolder,
+  onActionEnd,
   onClose,
 }: {
   store: ShareAndLearn;
@@ -747,6 +766,7 @@ export function FolderManager({
    */
   startAdding?: number;
   actionFolder?: number;
+  onActionEnd?: (manage: boolean) => void;
   onClose: () => void;
 }) {
   const [busy, setBusy] = useState<string | null>(null);
@@ -907,6 +927,17 @@ export function FolderManager({
     ];
   }
 
+  const selected = actionFolder === undefined ? undefined : folderById(folders, actionFolder);
+  if (selected && onActionEnd) {
+    const siblings = childFolders(folders, selected.parentId);
+    const index = siblings.findIndex(row => row.id === selected.id);
+    return <FolderMenu circleId={circleId} folder={selected} onClose={() => onActionEnd(false)}
+      actions={actionsFor(selected, index, siblings.length).map(action => ({
+        ...action,
+        onSelect: () => { onActionEnd(true); action.onSelect(); },
+      }))} />;
+  }
+
   return (
     <section className="circle-section admin-panel">
       <div className="section-head">
@@ -934,7 +965,6 @@ export function FolderManager({
             return (
               <ManageRow
                 key={folder.id}
-                openActions={actionFolder === folder.id}
                 name={folder.name}
                 depth={folder.depth}
                 tag={folder.hidden ? <span className="tag">Hidden</span> : undefined}

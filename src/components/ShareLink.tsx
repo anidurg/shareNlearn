@@ -22,7 +22,7 @@ import {
 } from "../api";
 import "./sharing.css";
 import { itemLink, sharedItemLink } from "../router";
-import { Icon, IconButton } from "./Icons";
+import { Icon } from "./Icons";
 import { ErrorLine, Modal } from "./shared";
 
 /**
@@ -150,24 +150,30 @@ export function ShareLinkModal({
 }
 
 /** These are navigation links. Only individual items use a share token. */
-export function LocationShare({ circleId, folderId, name, compact }: {
-  circleId: number; folderId?: number; name: string; compact?: boolean;
-}) {
+type LocationProps = { circleId: number; folderId?: number; name: string };
+
+export function LocationShare(props: LocationProps) {
   const [open, setOpen] = useState(false);
-  const kind = folderId === undefined ? "circle" : "folder";
-  const label = `Share ${kind} ${name}`;
-  const url = itemLink("circles", folderId === undefined ? circleId : `${circleId}/folders/${folderId}`);
+  const kind = props.folderId === undefined ? "circle" : "folder";
   return <>
-    {compact ? <IconButton icon="share" label={label} onClick={() => setOpen(true)} /> :
-      <button type="button" className="chip-button location-share" aria-label={label} onClick={() => setOpen(true)}>
-        <Icon name="share" /> Share
-      </button>}
-    {open && <Modal eyebrow="Share & Learn" title={`Share ${kind}`} onClose={() => setOpen(false)}>
+    <button type="button" className="chip-button location-share"
+      aria-label={`Share ${kind} ${props.name}`} onClick={() => setOpen(true)}>
+      <Icon name="share" /> Share
+    </button>
+    {open && <LocationShareModal {...props} onClose={() => setOpen(false)} />}
+  </>;
+}
+
+export function LocationShareModal({ circleId, folderId, name, onClose }: LocationProps & { onClose: () => void }) {
+  const kind = folderId === undefined ? "circle" : "folder";
+  const url = itemLink("circles", folderId === undefined ? circleId : `${circleId}/folders/${folderId}`);
+  return (
+    <Modal eyebrow="Share & Learn" title={`Share ${kind}`} onClose={onClose}>
       <p className="share-item-name">{name}</p>
       <p className="field-hint">This link keeps existing access rules. Recipients may need to sign in or join the circle.</p>
       <ShareOptions name={name} blurb={`${name} · Share & Learn`} url={url} />
-    </Modal>}
-  </>;
+    </Modal>
+  );
 }
 
 function ShareOptions({ name, blurb, url }: {name: string; blurb: string; url: string}) {
