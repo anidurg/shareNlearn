@@ -1,6 +1,6 @@
 // netlify/functions/songs.mts
 import type { Config } from "@netlify/functions";
-import { admittedUser, sharingGate } from "../lib/access.js";
+import { admittedAccess, sharingGate } from "../lib/access.js";
 import { desc } from "drizzle-orm";
 import { db } from "../../db/index.js";
 import { songs } from "../../db/schema.js";
@@ -60,7 +60,8 @@ import { songScripts } from "../lib/settings.js";
  * the words, and every script derived from them, to give the group.
  */
 export default async (req: Request) => {
-  const user = await admittedUser();
+  const access = await admittedAccess();
+  const user = access?.user ?? null;
 
   if (req.method === "GET") {
     const allSongs = await db
@@ -84,7 +85,7 @@ export default async (req: Request) => {
     });
   }
 
-  if (!user) return unauthorized();
+  if (!access || !user) return unauthorized();
   const gate = await sharingGate(user);
   if (gate) return gate;
 
@@ -118,10 +119,10 @@ export default async (req: Request) => {
   const wanted = circleIdsFrom(body) ?? [];
   const fields = visibility === "shared" ? await fieldsForBuiltIn("song", wanted) : [];
   const answers = answersFrom(body) ?? new Map<number, string>();
-  const missing = missingRequired(fields, answers);
+  const missing = missingRequired(fields, answers, access.isAppAdmin);
   if (missing) return badRequest(`${missing.label} is required.`);
   // Every upload on the share added up, which no per-field ceiling can see.
-  const tooMuch = tooMuchUploaded(fields, answers);
+  const tooMuch = tooMuchUploaded(fields, answers, access.isAppAdmin);
   if (tooMuch) return tooMuch;
 
   const refused = unsafeText(songName, composer, raga, lyrics, ...answerTexts(fields, answers));
@@ -164,7 +165,7 @@ export default async (req: Request) => {
   await applySongFolderChoices(song.id, chosen.map((circle) => circle.id), folderChoices);
 
   const photos = await setItemPhotos("song", song.id, photoKeysFrom(body) ?? [], user);
-  const fieldValues = await setItemFieldValues("song", song.id, fields, answers, user.id);
+  const fieldValues = await setItemFieldValues("song", song.id, fields, answers, user.id, access.isAppAdmin);
 
   // Every script is a table lookup, so the ones the author asked for are written
   // now: the words arrive readable in them at once rather than on second reading.

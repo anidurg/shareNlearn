@@ -1,3 +1,4 @@
+import { largePdfBlob } from "../largePdf";
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { formatBytes } from "../api";
@@ -117,15 +118,26 @@ export function DocumentViewer({
     };
   }, []);
 
+  const [externalUrl, setExternalUrl] = useState(url);
   // Load the document.
   useEffect(() => {
     let cancelled = false;
+    const controller = new AbortController();
+    let objectUrl: string | undefined;
+    setExternalUrl(url);
     let loaded: PDFDocumentProxy | null = null;
     setDoc(null);
     setFailed(false);
     loadPdfjs()
       .then(async (pdfjs) => {
-        const task = pdfjs.getDocument({ url, withCredentials: false });
+        if (cancelled) return;
+        if (size && size > 20 * 1024 * 1024) {
+          const blob = await largePdfBlob(url, controller.signal);
+          if (cancelled) return;
+          objectUrl = URL.createObjectURL(blob);
+          setExternalUrl(objectUrl);
+        }
+        const task = pdfjs.getDocument({ url: objectUrl ?? url, withCredentials: false });
         const pdf = await task.promise;
         loaded = pdf;
         if (cancelled) {
@@ -143,9 +155,11 @@ export function DocumentViewer({
       });
     return () => {
       cancelled = true;
+      controller.abort();
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
       if (loaded) void loaded.destroy();
     };
-  }, [url]);
+  }, [url, size]);
 
   // The width a page fills at 100%: the screen, less a margin, and never wider
   // than a comfortable reading column on a desktop.
@@ -266,7 +280,7 @@ export function DocumentViewer({
         </span>
         <a
           className="doc-viewer-open"
-          href={url}
+          href={externalUrl}
           target="_blank"
           rel="noreferrer"
           aria-label="Open externally"
@@ -287,7 +301,7 @@ export function DocumentViewer({
           <button type="button" className="btn btn-primary" onClick={onClose}>
             ← Back
           </button>
-          <a className="btn btn-ghost" href={url} target="_blank" rel="noreferrer">
+          <a className="btn btn-ghost" href={externalUrl} target="_blank" rel="noreferrer">
             Open externally
           </a>
         </div>

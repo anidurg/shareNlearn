@@ -1,6 +1,6 @@
 // netlify/functions/books.mts
 import type { Config } from "@netlify/functions";
-import { admittedUser, sharingGate } from "../lib/access.js";
+import { admittedAccess, sharingGate } from "../lib/access.js";
 import { desc } from "drizzle-orm";
 import { db } from "../../db/index.js";
 import { books } from "../../db/schema.js";
@@ -44,7 +44,8 @@ import { photoKeysFrom, setItemPhotos, withPhotos } from "../lib/photos.js";
 import { unsafeText } from "../lib/safety.js";
 
 export default async (req: Request) => {
-  const user = await admittedUser();
+  const access = await admittedAccess();
+  const user = access?.user ?? null;
 
   if (req.method === "GET") {
     const all = await db
@@ -71,7 +72,7 @@ export default async (req: Request) => {
   }
 
   // Everything shared here goes to a circle, so being in one comes before sharing.
-  if (!user) return unauthorized();
+  if (!access || !user) return unauthorized();
   const gate = await sharingGate(user);
   if (gate) return gate;
 
@@ -93,10 +94,10 @@ export default async (req: Request) => {
   const wanted = circleIdsFrom(body) ?? [];
   const fields = visibility === "shared" ? await fieldsForBuiltIn("book", wanted) : [];
   const answers = answersFrom(body) ?? new Map<number, string>();
-  const missing = missingRequired(fields, answers);
+  const missing = missingRequired(fields, answers, access.isAppAdmin);
   if (missing) return badRequest(`${missing.label} is needed.`);
   // Every upload on the share added up, which no per-field ceiling can see.
-  const tooMuch = tooMuchUploaded(fields, answers);
+  const tooMuch = tooMuchUploaded(fields, answers, access.isAppAdmin);
   if (tooMuch) return tooMuch;
 
   // Everything the member wrote, read once before any of it is stored.
@@ -144,7 +145,7 @@ export default async (req: Request) => {
 
   // Photos are optional, so an empty list is the ordinary case.
   const photos = await setItemPhotos("book", created.id, photoKeysFrom(body) ?? [], user);
-  const fieldValues = await setItemFieldValues("book", created.id, fields, answers, user.id);
+  const fieldValues = await setItemFieldValues("book", created.id, fields, answers, user.id, access.isAppAdmin);
 
   if (created.visibility === "shared") {
     await announceShare({

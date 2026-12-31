@@ -307,12 +307,14 @@ export function IncomingShareScreen({
    * with the same share are still there to be shared, and the file itself is
    * still here if the member comes back to this screen.
    */
+  const adminPdf = store.access.role === "app_admin" && !!plan && "fileType" in plan &&
+    plan.fileType === "pdf" && !!incoming && /\.pdf$/i.test(incoming.file.name);
   const refusal =
     plan === null || incoming === null
       ? null
       : "refusal" in plan
         ? plan.refusal
-        : incoming.file.size > plan.ceiling
+        : !adminPdf && incoming.file.size > plan.ceiling
           ? `This file is ${formatBytes(incoming.file.size)}. It is too large to upload to Share & Learn — the current upload limit is ${formatBytes(plan.ceiling)}.`
           : null;
 
@@ -343,9 +345,10 @@ export function IncomingShareScreen({
             : plan.uploadKind === "video"
               ? await uploadFieldVideo(incoming.file)
               : await uploadFieldFile(incoming.file, {
+                isAppAdmin: adminPdf,
                 types: plan.fileType ? [plan.fileType] : undefined,
               });
-        setAttachment({ file: kept, uploadKind: plan.uploadKind, fileType: plan.fileType });
+        setAttachment({ file: kept, adminPdf, uploadKind: plan.uploadKind, fileType: plan.fileType });
       } catch (error) {
         setAttachError(
           error instanceof Error ? error.message : "Unable to save the file.",
@@ -354,7 +357,7 @@ export function IncomingShareScreen({
         setAttaching(false);
       }
     })();
-  }, [user, incoming, plan, refusal]);
+  }, [user, incoming, plan, refusal, adminPdf]);
 
   const prefill: SharePrefill = {
     title: title.trim(),
@@ -471,6 +474,9 @@ export function IncomingShareScreen({
               {incoming.name || incoming.file.name} · {formatBytes(incoming.file.size)}
             </span>
           </p>
+          {adminPdf && incoming && incoming.file.size > MAX_FIELD_FILE_BYTES && (
+            <p role="status">Large PDF. This exceeds the usual {formatBytes(MAX_FIELD_FILE_BYTES)} limit. Admins can continue.</p>
+          )}
           {refusal && <p className="form-error">{refusal}</p>}
           {attaching && <p className="field-hint">Keeping the file…</p>}
           {attachError && <p className="form-error">{attachError}</p>}

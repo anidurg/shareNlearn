@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { UploadAdmin } from "../uploadAdmin";
+import { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   AUDIO_ACCEPT,
   FIELD_FILE_TYPE_OPTIONS,
@@ -99,7 +100,7 @@ export function fieldTakesAttachment(
   attachment: IncomingAttachment,
 ): boolean {
   if (field.kind !== "file" || field.hidden) return false;
-  if (field.maxBytes !== null && attachment.file.size > field.maxBytes) return false;
+  if (!attachment.adminPdf && field.maxBytes !== null && attachment.file.size > field.maxBytes) return false;
   if (attachment.uploadKind === "video") return field.uploadKind === "video";
   if (attachment.uploadKind === "audio") return field.uploadKind === "audio";
   if (field.uploadKind !== "document") return false;
@@ -477,6 +478,9 @@ function FileFieldInput({
   const [error, setError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const chosen = parseFieldFiles(value);
+  const isAppAdmin = useContext(UploadAdmin);
+  const limit = field.maxBytes || MAX_FIELD_FILE_BYTES;
+  const [largePick, setLargePick] = useState(false);
   const ceiling = field.multiple ? MAX_FILES_PER_FIELD : 1;
   const room = ceiling - chosen.length;
 
@@ -494,10 +498,11 @@ function FileFieldInput({
       if (taking.length < picked.length) {
         setError(`Select up to ${ceiling} file${ceiling === 1 ? "" : "s"}.`);
       }
+      setLargePick(taking.some((file) => /\.pdf$/i.test(file.name) && file.size > limit));
       const added: FieldFile[] = [];
       for (const file of taking) {
         added.push(
-          await uploadFieldFile(file, { types: field.fileTypes, maxBytes: field.maxBytes }),
+          await uploadFieldFile(file, { isAppAdmin, types: field.fileTypes, maxBytes: field.maxBytes }),
         );
       }
       onChange(fieldFilesValue([...kept, ...added]));
@@ -565,10 +570,16 @@ function FileFieldInput({
       )}
       <span className="field-hint">
         {field.hint ||
-          `${fieldFileTypesLabel(field.fileTypes)} · Maximum ${formatBytes(
+          `${fieldFileTypesLabel(field.fileTypes)} · ${isAppAdmin ? "Usual limit" : "Maximum"} ${formatBytes(
             field.maxBytes || MAX_FIELD_FILE_BYTES,
           )}${field.multiple ? ` per file · Up to ${MAX_FILES_PER_FIELD} files` : ""}.`}
       </span>
+      {isAppAdmin && ((busy && largePick) || chosen.some((file) =>
+        /\.pdf$/i.test(file.name) && file.size > limit)) && (
+        <span role="status" className="field-hint">
+          Large PDF. This exceeds the usual {formatBytes(limit)} limit. Admins can continue.
+        </span>
+      )}
       <ErrorLine message={error} />
     </div>
   );

@@ -1,6 +1,6 @@
 // netlify/functions/posts.mts
 import type { Config } from "@netlify/functions";
-import { admittedUser, sharingGate } from "../lib/access.js";
+import { admittedAccess, sharingGate } from "../lib/access.js";
 import { desc } from "drizzle-orm";
 import { db } from "../../db/index.js";
 import { posts } from "../../db/schema.js";
@@ -50,7 +50,8 @@ import {
  * category is and nowhere else.
  */
 export default async (req: Request) => {
-  const user = await admittedUser();
+  const access = await admittedAccess();
+  const user = access?.user ?? null;
 
   if (req.method === "GET") {
     const all = await db
@@ -66,7 +67,7 @@ export default async (req: Request) => {
   }
 
   // Everything shared here goes to a circle, so being in one comes before sharing.
-  if (!user) return unauthorized();
+  if (!access || !user) return unauthorized();
   const gate = await sharingGate(user);
   if (gate) return gate;
 
@@ -97,10 +98,10 @@ export default async (req: Request) => {
   // insists on is refused by name rather than as a nameless "something missing".
   const fields = await fieldsOf([category.id]);
   const answers = answersFrom(body) ?? new Map<number, string>();
-  const missing = missingRequired(fields, answers);
+  const missing = missingRequired(fields, answers, access.isAppAdmin);
   if (missing) return badRequest(`${missing.label} is needed for a post in ${category.name}.`);
   // Every upload on the share added up, which no per-field ceiling can see.
-  const tooMuch = tooMuchUploaded(fields, answers);
+  const tooMuch = tooMuchUploaded(fields, answers, access.isAppAdmin);
   if (tooMuch) return tooMuch;
 
   const refused = unsafeText(title, postBody, happensOn, ...answerTexts(fields, answers));
@@ -144,7 +145,7 @@ export default async (req: Request) => {
 
   // The category's own questions, answered or left alone: an empty answer writes
   // no row, so a post that skipped an optional field simply has nothing to show.
-  const fieldValues = await setItemFieldValues("post", created.id, fields, answers, user.id);
+  const fieldValues = await setItemFieldValues("post", created.id, fields, answers, user.id, access.isAppAdmin);
 
   if (chosen.length > 0) {
     await announceShare({

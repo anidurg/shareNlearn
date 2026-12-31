@@ -116,10 +116,10 @@ export default async (req: Request, context: Context) => {
     );
     const answers = answersFrom(body);
     if (answers) {
-      const missing = missingRequired(fields, answers);
+      const missing = missingRequired(fields, answers, access.isAppAdmin);
       if (missing) return badRequest(`${missing.label} is required.`);
       // Every upload on the share added up, which no per-field ceiling can see.
-      const tooMuch = tooMuchUploaded(fields, answers);
+      const tooMuch = tooMuchUploaded(fields, answers, access.isAppAdmin);
       if (tooMuch) return tooMuch;
     }
 
@@ -205,7 +205,7 @@ export default async (req: Request, context: Context) => {
 
     // An edit that says nothing about photos leaves the ones already there.
     const photos = await applyItemPhotos("song", id, photoKeysFrom(body), user);
-    const fieldValues = await applyItemFieldValues("song", id, fields, answers, user.id);
+    const fieldValues = await applyItemFieldValues("song", id, fields, answers, user.id, access.isAppAdmin);
 
     // The words may have changed, or a convention may have just been declared for them.
     // Either way the exact conversions are remade now — three table lookups — so the

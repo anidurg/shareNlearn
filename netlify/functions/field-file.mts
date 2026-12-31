@@ -1,7 +1,7 @@
 // netlify/functions/field-file.mts
 import type { Config } from "@netlify/functions";
 import { randomUUID } from "node:crypto";
-import { admittedUser } from "../lib/access.js";
+import { admittedAccess } from "../lib/access.js";
 import {
   ATTACHMENT_REFUSAL,
   MAX_ATTACHMENT_BYTES,
@@ -35,23 +35,25 @@ import { throttleUpload } from "../lib/upload-rate.js";
  * `sweepAttachments()` carry on knowing nothing about how the bytes arrived.
  */
 export default async (req: Request) => {
-  const user = await admittedUser();
-  if (!user) return unauthorized();
+  const access = await admittedAccess();
+  const user = access?.user ?? null;
+  if (!access || !user) return unauthorized();
 
   const body = await jsonBody(req);
   if (!body) return badRequest("Expected a JSON body.");
-
-  const upload = partsFrom(body);
-  if (!upload) return badRequest("That upload is missing or has too many parts.");
 
   const name = attachmentNameOf(body.name, "document");
   const kind = attachmentTypeFor(typeof body.contentType === "string" ? body.contentType : "", name);
   if (!kind) return Response.json({ error: ATTACHMENT_REFUSAL }, { status: 415 });
 
+  const adminPdf = access.isAppAdmin && kind.id === "pdf" && /\.pdf$/i.test(name);
+  const upload = partsFrom(body, adminPdf);
+  if (!upload) return badRequest("That upload is missing or has too many parts.");
+
   // The parts are swept up whether they join or come to more than a field answer
   // may hold, so a refused upload leaves nothing behind in the parts store.
   const collected = await collectParts(user.id, upload.uploadId, upload.parts, {
-    bytes: MAX_ATTACHMENT_BYTES,
+    bytes: adminPdf ? Infinity : MAX_ATTACHMENT_BYTES,
     refusal: `A file has to be under ${MAX_ATTACHMENT_BYTES / (1024 * 1024)} MB.`,
   });
   if (collected.error) return collected.error;

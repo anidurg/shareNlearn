@@ -605,6 +605,7 @@ function choicesFor(field: FieldRow, stored?: string): string[] {
 function valueFor(
   field: FieldRow,
   raw: string,
+  isAppAdmin: boolean,
   memberId?: string,
   keeping?: Set<string>,
   stored?: string,
@@ -636,7 +637,7 @@ function valueFor(
       // is kept whatever they say now, since narrowing a field should retire
       // nothing anybody already answered.
       if (keeping?.has(file.key)) return true;
-      if (file.size > ceiling) return false;
+      if (file.size > ceiling && !(isAppAdmin && uploadKind === "document" && /\.pdf$/i.test(file.name))) return false;
       // The attachment envelope carries its name but not its MIME type. Do not
       // allow an MP4 to be filed as audio/document, or vice versa.
       if (video && !/\.mp4$/i.test(file.name)) return false;
@@ -677,10 +678,10 @@ function valueFor(
  * say which question is missing rather than refusing the whole post vaguely. A
  * field switched off asks nothing, however required it used to be.
  */
-export function missingRequired(fields: FieldRow[], answers: Map<number, string>) {
+export function missingRequired(fields: FieldRow[], answers: Map<number, string>, isAppAdmin = false) {
   for (const field of fields) {
     if (field.status !== "active" || !field.required) continue;
-    if (!valueFor(field, answers.get(field.id) ?? "")) return field;
+    if (!valueFor(field, answers.get(field.id) ?? "", isAppAdmin)) return field;
   }
   return null;
 }
@@ -701,12 +702,14 @@ export function missingRequired(fields: FieldRow[], answers: Map<number, string>
 export function tooMuchUploaded(
   fields: FieldRow[],
   answers: Map<number, string>,
+  isAppAdmin = false,
 ): Response | null {
   let total = 0;
   for (const field of fields) {
     if (field.status !== "active" || fieldKindOf(field.kind) !== "file") continue;
     const room = uploadKindOf(field) === "document" && field.multiple ? MAX_FILES_PER_FIELD : 1;
     for (const file of parseAttachments(answers.get(field.id) ?? "").slice(0, room)) {
+      if (isAppAdmin && uploadKindOf(field) === "document" && /\.pdf$/i.test(file.name)) continue;
       if (Number.isFinite(file.size) && file.size > 0) total += file.size;
     }
   }
@@ -797,6 +800,7 @@ export async function setItemFieldValues(
   fields: FieldRow[],
   answers: Map<number, string>,
   memberId?: string,
+  isAppAdmin = false,
 ) {
   const asked = fields.filter((field) => field.status === "active");
 
@@ -820,6 +824,7 @@ export async function setItemFieldValues(
       value: valueFor(
         field,
         answers.get(field.id) ?? "",
+        isAppAdmin,
         memberId,
         keeping,
         prior.get(field.id),
@@ -860,8 +865,9 @@ export async function applyItemFieldValues(
   fields: FieldRow[],
   answers: Map<number, string> | undefined,
   memberId?: string,
+  isAppAdmin = false,
 ) {
-  if (answers) return setItemFieldValues(itemType, itemId, fields, answers, memberId);
+  if (answers) return setItemFieldValues(itemType, itemId, fields, answers, memberId, isAppAdmin);
   return fieldValuesOf(itemType, [itemId], fields).then((byItem) => byItem.get(itemId) ?? []);
 }
 

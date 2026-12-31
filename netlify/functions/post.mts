@@ -76,10 +76,10 @@ export default async (req: Request, context: Context) => {
     const fields = await fieldsOf([existing.categoryId]);
     const answers = answersFrom(body);
     if (answers) {
-      const missing = missingRequired(fields, answers);
+      const missing = missingRequired(fields, answers, access.isAppAdmin);
       if (missing) return badRequest(`${missing.label} is needed for this post.`);
       // Every upload on the share added up, which no per-field ceiling can see.
-      const tooMuch = tooMuchUploaded(fields, answers);
+      const tooMuch = tooMuchUploaded(fields, answers, access.isAppAdmin);
       if (tooMuch) return tooMuch;
     }
 
@@ -124,7 +124,7 @@ export default async (req: Request, context: Context) => {
 
     // An edit that says nothing about photos leaves the ones already there.
     const photos = await applyItemPhotos("post", id, photoKeysFrom(body), user);
-    const fieldValues = await applyItemFieldValues("post", id, fields, answers, user.id);
+    const fieldValues = await applyItemFieldValues("post", id, fields, answers, user.id, access.isAppAdmin);
 
     const [readable] = await withTranslations([updated]);
     return Response.json({

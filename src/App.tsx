@@ -1,3 +1,4 @@
+import { UploadAdmin } from "./uploadAdmin";
 import { useEffect, useRef, useState } from "react";
 import type { Circle } from "./api";
 import type { ShareFlow } from "./categories";
@@ -751,6 +752,7 @@ export default function App() {
   }
 
   return (
+    <UploadAdmin.Provider value={store.access.role === "app_admin"}>
     <div className="page">
       <div className="grain" aria-hidden="true" />
       <header className="site-header">
@@ -1308,5 +1310,6 @@ export default function App() {
         />
       )}
     </div>
+    </UploadAdmin.Provider>
   );
 }

@@ -72,13 +72,13 @@ export function uploadFrom(value: unknown) {
  * recording's. So the two claim routes read the same parts and differ only in what
  * they make of them.
  */
-export function partsFrom(value: unknown) {
+export function partsFrom(value: unknown, allowLargePdf = false) {
   if (!value || typeof value !== "object") return null;
   const body = value as Record<string, unknown>;
   const uploadId = body.uploadId;
   if (!isValidUploadId(uploadId)) return null;
   const parts = Number(body.parts);
-  if (!Number.isInteger(parts) || parts < 1 || parts > MAX_PARTS) return null;
+  if (!Number.isSafeInteger(parts) || parts < 1 || (!allowLargePdf && parts > MAX_PARTS)) return null;
   return { uploadId, parts };
 }
 
@@ -105,13 +105,16 @@ export async function collectParts(
     bytes: MAX_UPLOAD_BYTES,
     refusal: "That recording is larger than the 20 MB limit.",
   },
-): Promise<{ audio: Uint8Array; error?: undefined } | { audio?: undefined; error: Response }> {
+): Promise<{ audio: Uint8Array<ArrayBuffer>; error?: undefined } | { audio?: undefined; error: Response }> {
   const partStore = audioPartStore();
-  const keys = Array.from({ length: partCount }, (_, i) => partKey(memberId, uploadId, i));
+  // Never allocate an array based on an untrusted part count.
+  const keys: string[] = [];
 
   const chunks: Uint8Array[] = [];
   let total = 0;
-  for (const key of keys) {
+  for (let i = 0; i < partCount; i++) {
+    const key = partKey(memberId, uploadId, i);
+    keys.push(key);
     const chunk = (await partStore.get(key, { type: "arrayBuffer" })) as ArrayBuffer | null;
     if (!chunk) {
       return {
@@ -123,7 +126,8 @@ export async function collectParts(
     }
     total += chunk.byteLength;
     if (total > ceiling.bytes) {
-      await Promise.all(keys.map((k) => partStore.delete(k)));
+      await Promise.all(Array.from({ length: partCount }, (_, j) =>
+        partStore.delete(partKey(memberId, uploadId, j))));
       return { error: Response.json({ error: ceiling.refusal }, { status: 413 }) };
     }
     chunks.push(new Uint8Array(chunk));

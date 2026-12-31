@@ -116,6 +116,7 @@ export interface SharePrefill {
  * transport reference and must never be stored on a share.
  */
 export interface IncomingAttachment {
+  adminPdf?: boolean;
   file: FieldFile;
   uploadKind: UploadKind;
   /** Which document format it is, and null for a recording. */

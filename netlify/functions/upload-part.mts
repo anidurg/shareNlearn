@@ -3,7 +3,7 @@
 // small enough for a Function's 6 MB request body, PUTs each one here, and then
 // calls /api/uploads/:uploadId/complete to have them stitched into a single blob.
 import type { Config, Context } from "@netlify/functions";
-import { admittedUser } from "../lib/access.js";
+import { admittedAccess } from "../lib/access.js";
 import {
   MAX_PART_BYTES,
   MAX_PARTS,
@@ -15,14 +15,15 @@ import { badRequest, unauthorized } from "../lib/items.js";
 import { throttleUpload } from "../lib/upload-rate.js";
 
 export default async (req: Request, context: Context) => {
-  const user = await admittedUser();
-  if (!user) return unauthorized();
+  const access = await admittedAccess();
+  const user = access?.user ?? null;
+  if (!access || !user) return unauthorized();
 
   const { uploadId, index } = context.params;
   if (!isValidUploadId(uploadId)) return badRequest("Invalid upload id.");
 
   const partIndex = Number(index);
-  if (!Number.isInteger(partIndex) || partIndex < 0 || partIndex >= MAX_PARTS) {
+  if (!Number.isSafeInteger(partIndex) || partIndex < 0 || (!access.isAppAdmin && partIndex >= MAX_PARTS)) {
     return badRequest("That upload has an unexpected number of parts.");
   }
 

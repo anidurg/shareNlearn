@@ -1,6 +1,6 @@
 // netlify/functions/upload-complete.mts
 import type { Config, Context } from "@netlify/functions";
-import { admittedUser, sharingGate } from "../lib/access.js";
+import { admittedAccess, sharingGate } from "../lib/access.js";
 import { db } from "../../db/index.js";
 import { songs } from "../../db/schema.js";
 import {
@@ -37,8 +37,9 @@ import { unsafeText } from "../lib/safety.js";
 import { songScripts } from "../lib/settings.js";
 
 export default async (req: Request, context: Context) => {
-  const user = await admittedUser();
-  if (!user) {
+  const access = await admittedAccess();
+  const user = access?.user ?? null;
+  if (!access || !user) {
     return Response.json({ error: "You must be logged in to upload a song." }, { status: 401 });
   }
   // The parts are already uploaded, but the song only becomes a share here, and a
@@ -94,10 +95,10 @@ export default async (req: Request, context: Context) => {
   const wanted = circleIdsFrom(body) ?? [];
   const fields = visibility === "shared" ? await fieldsForBuiltIn("song", wanted) : [];
   const answers = answersFrom(body) ?? new Map<number, string>();
-  const missing = missingRequired(fields, answers);
+  const missing = missingRequired(fields, answers, access.isAppAdmin);
   if (missing) return Response.json({ error: `${missing.label} is needed.` }, { status: 400 });
   // Every upload on the share added up, which no per-field ceiling can see.
-  const tooMuch = tooMuchUploaded(fields, answers);
+  const tooMuch = tooMuchUploaded(fields, answers, access.isAppAdmin);
   if (tooMuch) return tooMuch;
 
   // Before the parts are stitched, so a refused recording never becomes a blob.
@@ -148,7 +149,7 @@ export default async (req: Request, context: Context) => {
 
   // The circles' own questions. An empty answer writes no row, so a recording that
   // skipped an optional one simply has nothing to show for it.
-  const fieldValues = await setItemFieldValues("song", song.id, fields, answers, user.id);
+  const fieldValues = await setItemFieldValues("song", song.id, fields, answers, user.id, access.isAppAdmin);
 
   // Every script on offer is a table lookup, so the ones the author asked for are all
   // written now rather than on first tap: the words arrive readable in them at once.

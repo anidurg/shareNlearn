@@ -4012,11 +4012,12 @@ export interface FieldFile {
  */
 export async function uploadFieldFile(
   file: File,
-  rules: { types?: readonly FieldFileType[]; maxBytes?: number | null } = {},
+  rules: { types?: readonly FieldFileType[]; maxBytes?: number | null; isAppAdmin?: boolean } = {},
 ): Promise<FieldFile> {
   if (file.size === 0) throw new Error("That file is empty.");
   const ceiling = Math.min(rules.maxBytes || MAX_FIELD_FILE_BYTES, MAX_FIELD_FILE_BYTES);
-  if (file.size > ceiling) {
+  const adminPdf = rules.isAppAdmin && fieldFileTypeOf(file) === "pdf" && /\.pdf$/i.test(file.name);
+  if (file.size > ceiling && !adminPdf) {
     throw new Error(
       `That file is ${formatBytes(file.size)}. Please pick one under ${formatBytes(ceiling)}.`,
     );
