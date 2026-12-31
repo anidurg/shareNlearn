@@ -1,3 +1,4 @@
+import { imageUrl } from "./image-url.js";
 // netlify/lib/photos.ts
 // Photos hung off a share. Every kind of thing a member shares may carry them —
 // a recipe filed under Sweets, a remedy, a post in a category the circle
@@ -29,7 +30,7 @@ export const MAX_PHOTOS_PER_ITEM = 10;
 export const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
 export function photoUrl(key: string) {
-  return `/api/photos/${encodeURIComponent(key)}`;
+  return imageUrl("photos", key);
 }
 
 /**

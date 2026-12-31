@@ -2,7 +2,7 @@
 import type { Config } from "@netlify/functions";
 import { admittedUser } from "../lib/access.js";
 import { randomUUID } from "node:crypto";
-import { coverStore, MAX_COVER_BYTES } from "../lib/circles.js";
+import { coverStore, coverUrl, MAX_COVER_BYTES } from "../lib/circles.js";
 import { unauthorized } from "../lib/items.js";
 import { throttleUpload } from "../lib/upload-rate.js";
 
@@ -43,7 +43,7 @@ export default async (req: Request) => {
   const key = `${user.id}_${randomUUID()}`;
   await coverStore().set(key, bytes, { metadata: { contentType } });
 
-  return Response.json({ coverKey: key, coverUrl: `/api/circle-covers/${key}` }, { status: 201 });
+  return Response.json({ coverKey: key, coverUrl: coverUrl(key) }, { status: 201 });
 };
 
 export const config: Config = {

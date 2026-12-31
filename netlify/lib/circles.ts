@@ -1,3 +1,4 @@
+import { imageUrl } from "./image-url.js";
 // netlify/lib/circles.ts
 // Circles are the groups members share into: "Book Club", "Travel lovers",
 // "Music Lovers". Everything about who may see, join, or change a circle lives
@@ -196,7 +197,7 @@ export function coverStore() {
 export const MAX_COVER_BYTES = 5 * 1024 * 1024;
 
 export function coverUrl(key: string | null) {
-  return key ? `/api/circle-covers/${encodeURIComponent(key)}` : null;
+  return key ? imageUrl("circle-covers", key) : null;
 }
 
 /** How a circle travels over the API: the row, plus what it means to the caller. */
