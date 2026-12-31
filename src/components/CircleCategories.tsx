@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import {
   audioUrl,
   formatDate,
+  formatBytes,
+  parseFieldFiles,
   type Book,
   type Bookmark,
   type Circle,
@@ -994,13 +996,20 @@ export function CircleFeedList({
           const managePost = post ? canManageShare(store, userId, post) : false;
           const manageSong = song ? canManageShare(store, userId, song) : false;
           const manageBookmark = bookmark ? canManageShare(store, userId, bookmark) : false;
+          const cover = entry.itemType === "book" && entry.photos.length > 0;
+          const pdfs = (book?.fieldValues ?? [])
+            .filter((field) => field.kind === "file" && (!field.uploadKind || field.uploadKind === "document"))
+            .flatMap((field) => parseFieldFiles(field.value))
+            .filter((file) => /\.pdf$/i.test(file.name.trim()));
           const action = entryAction(entry);
           const open = action === "play" ? playing === entry.id : reading === entry.key;
           return (
             <li className={song?.lyrics?.trim() ? "feed-row feed-song" : "feed-row"} key={entry.key}>
-              <span className="feed-glyph" aria-hidden="true">
-                {entry.glyph}
-              </span>
+              {cover ? (
+                <PhotoGallery photos={entry.photos} title={entry.title} compact cover />
+              ) : (
+                <span className="feed-glyph" aria-hidden="true">{entry.glyph}</span>
+              )}
               <div className="feed-body">
                 <p className="feed-kind">
                   {entry.kind}
@@ -1009,7 +1018,14 @@ export function CircleFeedList({
                 </p>
                 <p className="feed-title">{entry.title}</p>
                 {entry.detail && !open && <p className="feed-detail">{entry.detail}</p>}
-                <PhotoGallery photos={entry.photos} title={entry.title} compact />
+                {pdfs.length > 0 && (
+                  <p className="feed-pdf">
+                    {pdfs.length === 1 ? "PDF" : `${pdfs.length} PDFs`}
+                    {pdfs.every((file) => file.size > 0) &&
+                      ` · ${formatBytes(pdfs.reduce((sum, file) => sum + file.size, 0))}`}
+                  </p>
+                )}
+                {!cover && <PhotoGallery photos={entry.photos} title={entry.title} compact />}
                 {action === "read" && open && (
                   <EntryDetail entry={entry} store={store} userId={userId} onError={onError} />
                 )}
@@ -1083,13 +1099,6 @@ export function CircleFeedList({
                   canSave
                   onToggle={() => save(entry)}
                 />
-                <PostActions
-                  store={store}
-                  userId={userId}
-                  itemType={entry.itemType}
-                  item={entry}
-                  circleId={circleId}
-                />
                 {/* Where a share sits, changed from the share itself. Every kind
                     of thing is in a folder the same way, so this is one control
                     for all eight rather than something bolted onto the three
@@ -1156,6 +1165,13 @@ export function CircleFeedList({
                     }}
                   />
                 )}
+                <PostActions
+                  store={store}
+                  userId={userId}
+                  itemType={entry.itemType}
+                  item={entry}
+                  circleId={circleId}
+                />
               </div>
             </li>
           );

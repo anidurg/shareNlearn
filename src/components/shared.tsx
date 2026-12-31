@@ -810,7 +810,9 @@ export function PhotoGallery({
   photos,
   title,
   compact,
+  cover,
 }: {
+  cover?: boolean;
   photos: ItemPhoto[] | undefined;
   /** What the photos are of, for the alt text and the viewer's heading. */
   title: string;
@@ -823,16 +825,17 @@ export function PhotoGallery({
 
   return (
     <>
-      <ul className={compact ? "photo-strip compact" : "photo-strip"}>
-        {photos.map((photo, index) => (
+      <ul className={cover ? "photo-strip book-cover" : compact ? "photo-strip compact" : "photo-strip"}>
+        {(cover ? photos.slice(0, 1) : photos).map((photo, index) => (
           <li key={photo.key}>
             <button
               type="button"
               className="photo-open"
               onClick={() => setOpen(index)}
-              aria-label={`Open photo ${index + 1} of ${title}`}
+              aria-label={cover ? `Open ${title} cover, 1 of ${photos.length}` : `Open photo ${index + 1} of ${title}`}
             >
               <img src={photo.url} alt={`${title} — photo ${index + 1}`} loading="lazy" />
+              {cover && photos.length > 1 && <span>+{photos.length - 1}</span>}
             </button>
           </li>
         ))}
